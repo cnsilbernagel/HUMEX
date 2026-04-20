@@ -1,0 +1,495 @@
+/* ── Reset ─────────────────────────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+/* ── Variables ──────────────────────────────────────────────────────────────── */
+:root {
+  /* Zone 1 – Grunddaten · blue */
+  --z1-bg:     #060e22;
+  --z1-border: rgba(59, 130, 246, 0.30);
+  --z1-accent: #3b82f6;
+  --z1-glow:   rgba(59, 130, 246, 0.18);
+  --z1-chip:   rgba(59, 130, 246, 0.12);
+  --z1-sel-bg: rgba(59, 130, 246, 0.22);
+  --z1-sel-fc: #93c5fd;
+
+  /* Zone 2 – Hobbys · violet */
+  --z2-bg:     #0d0820;
+  --z2-border: rgba(139, 92, 246, 0.30);
+  --z2-accent: #8b5cf6;
+  --z2-glow:   rgba(139, 92, 246, 0.18);
+  --z2-chip:   rgba(139, 92, 246, 0.10);
+  --z2-sel-bg: rgba(139, 92, 246, 0.22);
+  --z2-sel-fc: #c4b5fd;
+
+  /* Zone 3 – Persönlichkeit · teal */
+  --z3-bg:     #021412;
+  --z3-border: rgba(20, 184, 166, 0.30);
+  --z3-accent: #14b8a6;
+  --z3-glow:   rgba(20, 184, 166, 0.18);
+  --z3-chip:   rgba(20, 184, 166, 0.10);
+  --z3-sel-bg: rgba(20, 184, 166, 0.22);
+  --z3-sel-fc: #5eead4;
+
+  /* Zone 4 – Lebenssituation · amber */
+  --z4-bg:     #1a0e02;
+  --z4-border: rgba(245, 158, 11, 0.30);
+  --z4-accent: #f59e0b;
+  --z4-glow:   rgba(245, 158, 11, 0.18);
+  --z4-chip:   rgba(245, 158, 11, 0.10);
+  --z4-sel-bg: rgba(245, 158, 11, 0.22);
+  --z4-sel-fc: #fcd34d;
+
+  --text:      #eeeeff;
+  --text-muted: #7777aa;
+  --font:       'Segoe UI', system-ui, sans-serif;
+  --radius-sm:  8px;
+  --radius-md:  14px;
+  --radius-lg:  20px;
+}
+
+/* ── Base ───────────────────────────────────────────────────────────────────── */
+html, body {
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  font-family: var(--font);
+  background: #080812;
+  color: var(--text);
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* ── Layout – 3×3 grid ──────────────────────────────────────────────────────
+   Columns: zone  │  centre  │  zone
+   Rows:    zone  │  centre  │  zone
+   The dedicated centre cell means zones and the card never overlap.
+─────────────────────────────────────────────────────────────────────────── */
+.pc-layout {
+  display: grid;
+  width: 100vw;
+  height: 100vh;
+  grid-template-columns: 1fr 300px 1fr;
+  grid-template-rows: 1fr 300px 1fr;
+  grid-template-areas:
+    "zone4  .       zone3"
+    ".      center  ."
+    "zone2  .       zone1";
+  gap: 3px;
+  background: #050508; /* gap colour visible between cells */
+}
+
+/* ── Zones ──────────────────────────────────────────────────────────────────── */
+.zone {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.zone--1 { grid-area: zone1; background: var(--z1-bg); border-top:   1px solid var(--z1-border); border-left:  1px solid var(--z1-border); }
+.zone--2 { grid-area: zone2; background: var(--z2-bg); border-top:   1px solid var(--z2-border); border-right: 1px solid var(--z2-border); }
+.zone--3 { grid-area: zone3; background: var(--z3-bg); border-bottom:1px solid var(--z3-border); border-left:  1px solid var(--z3-border); transform: rotate(180deg); }
+.zone--4 { grid-area: zone4; background: var(--z4-bg); border-bottom:1px solid var(--z4-border); border-right: 1px solid var(--z4-border); transform: rotate(180deg); }
+
+/* ── Zone header ────────────────────────────────────────────────────────────── */
+.zone__header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 20px 10px;
+  flex-shrink: 0;
+}
+
+.zone__num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  font-size: 0.95rem;
+  font-weight: 800;
+  flex-shrink: 0;
+  color: #fff;
+}
+
+.zone--1 .zone__num { background: var(--z1-accent); }
+.zone--2 .zone__num { background: var(--z2-accent); }
+.zone--3 .zone__num { background: var(--z3-accent); }
+.zone--4 .zone__num { background: var(--z4-accent); }
+
+.zone__title {
+  font-size: clamp(0.9rem, 1.8vw, 1.25rem);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.zone--1 .zone__title { color: var(--z1-sel-fc); }
+.zone--2 .zone__title { color: var(--z2-sel-fc); }
+.zone--3 .zone__title { color: var(--z3-sel-fc); }
+.zone--4 .zone__title { color: var(--z4-sel-fc); }
+
+.zone__hint {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+/* ── Zone content scroll area ───────────────────────────────────────────────── */
+.zone__content {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 4px 18px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255,255,255,0.12) transparent;
+}
+
+.zone__content::-webkit-scrollbar        { width: 3px; }
+.zone__content::-webkit-scrollbar-track  { background: transparent; }
+.zone__content::-webkit-scrollbar-thumb  { background: rgba(255,255,255,0.12); border-radius: 3px; }
+
+/* ── Option groups ──────────────────────────────────────────────────────────── */
+.option-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.og__label {
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+}
+
+/* ── Chips ──────────────────────────────────────────────────────────────────── */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 7px 14px;
+  border-radius: 999px;
+  font-size: clamp(0.72rem, 1.3vw, 0.88rem);
+  font-weight: 500;
+  cursor: pointer;
+  border: 1.5px solid transparent;
+  color: var(--text);
+  transition: background 0.12s, border-color 0.12s, color 0.12s, transform 0.08s;
+  touch-action: manipulation;
+  min-height: 36px;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.chip:active { transform: scale(0.94); }
+
+/* Default (unselected) chip colors per zone */
+.zone--1 .chip { background: var(--z1-chip); }
+.zone--2 .chip { background: var(--z2-chip); }
+.zone--3 .chip { background: var(--z3-chip); }
+.zone--4 .chip { background: var(--z4-chip); }
+
+/* Selected chip styles */
+.zone--1 .chip--selected { background: var(--z1-sel-bg); border-color: var(--z1-accent); color: var(--z1-sel-fc); }
+.zone--2 .chip--selected { background: var(--z2-sel-bg); border-color: var(--z2-accent); color: var(--z2-sel-fc); }
+.zone--3 .chip--selected { background: var(--z3-sel-bg); border-color: var(--z3-accent); color: var(--z3-sel-fc); }
+.zone--4 .chip--selected { background: var(--z4-sel-bg); border-color: var(--z4-accent); color: var(--z4-sel-fc); }
+
+/* ── Central persona preview card ───────────────────────────────────────────── */
+.persona-center {
+  grid-area: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #080812;
+  overflow: hidden;
+}
+
+.pc-card {
+  background: #14142a;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: var(--radius-lg);
+  padding: 14px 14px 10px;
+  width: 100%;
+  max-height: 100%;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  box-shadow:
+    0 8px 48px rgba(0, 0, 0, 0.7),
+    0 0 0 1px rgba(255,255,255,0.04) inset,
+    0 0 60px rgba(91,108,249,0.08);
+}
+
+.pc-card__avatar {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #2b3cf9 0%, #9060f0 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.7rem;
+  flex-shrink: 0;
+}
+
+.pc-card__name {
+  font-size: clamp(1rem, 2vw, 1.4rem);
+  font-weight: 800;
+  color: var(--text);
+  text-align: center;
+  letter-spacing: 0.02em;
+}
+
+/* ── Persona rows ───────────────────────────────────────────────────────────── */
+.pc-card__rows {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.pc-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  padding: 3px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+  font-size: 0.78rem;
+}
+
+.pc-row--tags { align-items: flex-start; }
+
+.pc-lbl {
+  color: var(--text-muted);
+  flex-shrink: 0;
+  font-size: 0.72rem;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.pc-val {
+  color: var(--text);
+  text-align: right;
+  font-weight: 500;
+  flex: 1;
+  line-height: 1.4;
+}
+
+/* ── Mini tags in preview ───────────────────────────────────────────────────── */
+.mini-tag {
+  display: inline-block;
+  margin: 1px 2px;
+  padding: 1px 6px;
+  background: rgba(255, 255, 255, 0.07);
+  border-radius: 4px;
+  font-size: 0.68rem;
+  font-weight: 500;
+  color: var(--text);
+}
+
+/* ── Progress bar ───────────────────────────────────────────────────────────── */
+.pc-progress {
+  width: 100%;
+  height: 4px;
+  background: rgba(255, 255, 255, 0.06);
+  border-radius: 2px;
+  overflow: hidden;
+  margin-top: 4px;
+}
+
+.pc-progress__bar {
+  height: 100%;
+  background: linear-gradient(90deg, #3b82f6, #8b5cf6, #14b8a6, #f59e0b);
+  background-size: 300% 100%;
+  border-radius: 2px;
+  transition: width 0.35s ease;
+  animation: shimmer 3s linear infinite;
+}
+
+@keyframes shimmer {
+  0%   { background-position: 0% 50%; }
+  100% { background-position: 300% 50%; }
+}
+
+/* ── Card buttons ───────────────────────────────────────────────────────────── */
+.pc-btn {
+  width: 100%;
+  border: none;
+  border-radius: var(--radius-sm);
+  font-family: var(--font);
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: opacity 0.15s, transform 0.1s, background 0.2s;
+}
+
+.pc-btn:active { transform: scale(0.97); }
+
+.pc-btn--finalize {
+  padding: 11px;
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.3);
+  cursor: not-allowed;
+}
+
+.pc-btn--finalize:not(:disabled) {
+  background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+  color: #fff;
+  cursor: pointer;
+  box-shadow: 0 4px 20px rgba(91, 108, 249, 0.35);
+}
+
+.pc-btn--reset {
+  padding: 7px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.pc-btn--reset:active { background: rgba(255,255,255,0.05); }
+
+/* ── Back button ────────────────────────────────────────────────────────────── */
+.back-btn {
+  position: fixed;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 40;
+  padding: 7px 20px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  color: var(--text-muted);
+  font-family: var(--font);
+  font-size: 0.75rem;
+  text-decoration: none;
+  transition: background 0.2s;
+  touch-action: manipulation;
+}
+
+.back-btn:active { background: rgba(255,255,255,0.12); }
+
+/* ── Completion Modal ───────────────────────────────────────────────────────── */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(0, 0, 0, 0.82);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  animation: fadeIn 0.25s ease;
+}
+
+.modal-overlay[hidden] { display: none; }
+
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+.modal-card {
+  background: #18183a;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 28px;
+  padding: clamp(28px, 4vw, 48px);
+  max-width: 600px;
+  width: 90vw;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.8);
+  animation: scaleIn 0.25s ease;
+}
+
+@keyframes scaleIn { from { transform: scale(0.92); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+.modal-title {
+  font-size: clamp(1.4rem, 3vw, 2rem);
+  font-weight: 800;
+  text-align: center;
+  color: var(--text);
+}
+
+/* ── Modal persona grid ─────────────────────────────────────────────────────── */
+.modal-persona {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.mp-item {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 12px;
+  padding: 12px 14px;
+}
+
+/* Wide items for lists */
+.mp-item--wide { grid-column: 1 / -1; }
+
+.mp-label {
+  font-size: 0.65rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+  margin-bottom: 5px;
+}
+
+.mp-value {
+  font-size: clamp(0.85rem, 1.4vw, 1.05rem);
+  font-weight: 600;
+  color: var(--text);
+  line-height: 1.5;
+}
+
+/* ── Modal actions ──────────────────────────────────────────────────────────── */
+.modal-actions {
+  display: flex;
+  gap: 14px;
+}
+
+.modal-btn {
+  flex: 1;
+  padding: clamp(12px, 2vh, 16px);
+  border-radius: 14px;
+  font-family: var(--font);
+  font-size: clamp(0.88rem, 1.5vw, 1.05rem);
+  font-weight: 700;
+  cursor: pointer;
+  text-align: center;
+  text-decoration: none;
+  border: none;
+  touch-action: manipulation;
+  transition: opacity 0.15s, transform 0.1s;
+}
+
+.modal-btn:active { transform: scale(0.97); opacity: 0.85; }
+
+.modal-btn--primary {
+  background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+  color: #fff;
+}
+
+.modal-btn--secondary {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: var(--text);
+}

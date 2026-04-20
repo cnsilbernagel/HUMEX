@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>Persona Creator – TAURUS</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <!-- ══════════════════════════════════════════════════════════════════════
+       LAYOUT: 3×3 CSS-grid
+       ┌──────────┬─────────┬──────────┐
+       │  Zone 4  │  (gap)  │  Zone 3  │   ← both rotated 180°
+       ├──────────┼─────────┼──────────┤
+       │  (gap)   │  CARD   │  (gap)   │   ← dedicated centre cell
+       ├──────────┼─────────┼──────────┤
+       │  Zone 2  │  (gap)  │  Zone 1  │   ← normal orientation
+       └──────────┴─────────┴──────────┘
+       Zones and centre card never overlap → no pointer-event conflicts.
+  ══════════════════════════════════════════════════════════════════════ -->
+
+  <div class="pc-layout">
+
+    <!-- ── Zone 4 · top-left · 180° ─────────────────────────────────────── -->
+    <section class="zone zone--4" aria-label="Lebenssituation">
+      <div class="zone__header">
+        <span class="zone__num">4</span>
+        <div>
+          <h2 class="zone__title">Lebenssituation</h2>
+          <p class="zone__hint">Wähle Status, Kinder &amp; Wohnen</p>
+        </div>
+      </div>
+      <div class="zone__content">
+
+        <div class="option-group">
+          <h3 class="og__label">Beziehungsstatus</h3>
+          <div class="chips" id="grp-family"></div>
+        </div>
+
+        <div class="option-group">
+          <h3 class="og__label">Kinder</h3>
+          <div class="chips" id="grp-children"></div>
+        </div>
+
+        <div class="option-group">
+          <h3 class="og__label">Wohnsituation</h3>
+          <div class="chips" id="grp-living"></div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ── Zone 3 · top-right · 180° ────────────────────────────────────── -->
+    <section class="zone zone--3" aria-label="Persönlichkeit">
+      <div class="zone__header">
+        <span class="zone__num">3</span>
+        <div>
+          <h2 class="zone__title">Persönlichkeit</h2>
+          <p class="zone__hint">Wähle bis zu 4 Eigenschaften</p>
+        </div>
+      </div>
+      <div class="zone__content">
+
+        <div class="option-group">
+          <div class="chips" id="grp-traits"></div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ── Zone 2 · bottom-left · 0° ────────────────────────────────────── -->
+    <section class="zone zone--2" aria-label="Hobbys">
+      <div class="zone__header">
+        <span class="zone__num">2</span>
+        <div>
+          <h2 class="zone__title">Hobbys &amp; Interessen</h2>
+          <p class="zone__hint">Wähle beliebig viele Interessen</p>
+        </div>
+      </div>
+      <div class="zone__content">
+
+        <div class="option-group">
+          <div class="chips" id="grp-hobbies"></div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ── Zone 1 · bottom-right · 0° ───────────────────────────────────── -->
+    <section class="zone zone--1" aria-label="Grunddaten">
+      <div class="zone__header">
+        <span class="zone__num">1</span>
+        <div>
+          <h2 class="zone__title">Grunddaten</h2>
+          <p class="zone__hint">Name · Alter · Ort · Beruf</p>
+        </div>
+      </div>
+      <div class="zone__content">
+
+        <div class="option-group">
+          <h3 class="og__label">Name</h3>
+          <div class="chips" id="grp-name"></div>
+        </div>
+
+        <div class="option-group">
+          <h3 class="og__label">Altersgruppe</h3>
+          <div class="chips" id="grp-age"></div>
+        </div>
+
+        <div class="option-group">
+          <h3 class="og__label">Wohnort</h3>
+          <div class="chips" id="grp-location"></div>
+        </div>
+
+        <div class="option-group">
+          <h3 class="og__label">Beruf / Branche</h3>
+          <div class="chips" id="grp-job"></div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ── Central Persona Preview Card ─────────────────────────────────── -->
+    <div class="persona-center" id="personaCenter">
+      <div class="pc-card">
+
+        <div class="pc-card__avatar">
+          <span id="avatarEmoji">👤</span>
+        </div>
+
+        <div class="pc-card__name" id="previewName">–</div>
+
+        <div class="pc-card__rows">
+          <div class="pc-row">
+            <span class="pc-lbl">Alter</span>
+            <span class="pc-val" id="previewAge">–</span>
+          </div>
+          <div class="pc-row">
+            <span class="pc-lbl">Ort</span>
+            <span class="pc-val" id="previewLocation">–</span>
+          </div>
+          <div class="pc-row">
+            <span class="pc-lbl">Beruf</span>
+            <span class="pc-val" id="previewJob">–</span>
+          </div>
+          <div class="pc-row pc-row--tags">
+            <span class="pc-lbl">Hobbys</span>
+            <span class="pc-val" id="previewHobbies">–</span>
+          </div>
+          <div class="pc-row pc-row--tags">
+            <span class="pc-lbl">Persönlichkeit</span>
+            <span class="pc-val" id="previewTraits">–</span>
+          </div>
+          <div class="pc-row">
+            <span class="pc-lbl">Status</span>
+            <span class="pc-val" id="previewFamily">–</span>
+          </div>
+          <div class="pc-row">
+            <span class="pc-lbl">Kinder</span>
+            <span class="pc-val" id="previewChildren">–</span>
+          </div>
+          <div class="pc-row">
+            <span class="pc-lbl">Wohnen</span>
+            <span class="pc-val" id="previewLiving">–</span>
+          </div>
+        </div>
+
+        <div class="pc-progress" id="pcProgress">
+          <div class="pc-progress__bar" id="pcProgressBar" style="width:0%"></div>
+        </div>
+
+        <button class="pc-btn pc-btn--finalize" id="finalizeBtn" disabled>
+          ✓ Persona fertigstellen
+        </button>
+        <button class="pc-btn pc-btn--reset" id="resetBtn" type="button">
+          Neu starten
+        </button>
+
+      </div>
+    </div>
+
+  </div><!-- .pc-layout -->
+
+  <!-- ── Back button (outside grid, fixed position) ───────────────────── -->
+  <a href="../../" class="back-btn" aria-label="Zurück zum Menü">← Menü</a>
+
+  <!-- ── Completion Modal ──────────────────────────────────────────────── -->
+  <div class="modal-overlay" id="modalOverlay" hidden aria-modal="true" role="dialog" aria-labelledby="modalTitle">
+    <div class="modal-card">
+      <h2 class="modal-title" id="modalTitle">Persona erstellt! 🎉</h2>
+      <div class="modal-persona" id="modalPersona"></div>
+      <div class="modal-actions">
+        <button class="modal-btn modal-btn--primary" id="newPersonaBtn" type="button">
+          Neue Persona erstellen
+        </button>
+        <a href="../../" class="modal-btn modal-btn--secondary">
+          Zurück zum Menü
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
