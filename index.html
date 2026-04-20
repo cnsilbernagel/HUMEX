@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>TAURUS – App Hub</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main class="hub">
+    <div class="hub__brand">
+      <div class="hub__logo" aria-hidden="true">⬡</div>
+      <h1 class="hub__title">TAURUS</h1>
+      <p class="hub__subtitle">Interaktiver Tisch · eyefactive AppSuite</p>
+    </div>
+
+    <div class="hub__grid">
+      <!-- Persona Creator -->
+      <a href="apps/persona-creator/" class="app-tile" data-users="4">
+        <div class="app-tile__icon" aria-hidden="true">👥</div>
+        <div class="app-tile__body">
+          <h2 class="app-tile__name">Persona Creator</h2>
+          <p class="app-tile__desc">
+            Erschafft gemeinsam eine Persona. Vier Spieler bestimmen Grunddaten,
+            Hobbys, Persönlichkeit und Lebenssituation.
+          </p>
+          <span class="app-tile__badge">4 Spieler</span>
+        </div>
+      </a>
+
+      <!-- Placeholder for future apps -->
+      <div class="app-tile app-tile--coming" aria-disabled="true">
+        <div class="app-tile__icon" aria-hidden="true">🎲</div>
+        <div class="app-tile__body">
+          <h2 class="app-tile__name">Weitere Apps</h2>
+          <p class="app-tile__desc">Weitere Anwendungen folgen bald.</p>
+          <span class="app-tile__badge app-tile__badge--muted">Demnächst</span>
+        </div>
+      </div>
+    </div>
+  </main>
+</body>
+</html>
