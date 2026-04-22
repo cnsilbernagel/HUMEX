@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>Klischee-Check – TAURUS</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <!-- ══════════════════════════════════════════════════════════════════════
+       LAYOUT: 3×3 CSS-grid (same as Persona Creator)
+       ┌──────────┬─────────┬──────────┐
+       │  Zone 4  │  (gap)  │  Zone 3  │   ← both rotated 180°
+       ├──────────┼─────────┼──────────┤
+       │  (gap)   │  CARD   │  (gap)   │
+       ├──────────┼─────────┼──────────┤
+       │  Zone 2  │  (gap)  │  Zone 1  │   ← normal orientation
+       └──────────┴─────────┴──────────┘
+  ══════════════════════════════════════════════════════════════════════ -->
+
+  <div class="kc-layout">
+
+    <!-- ── Zone 4 · top-left · 180° ─────────────────────────────────────── -->
+    <section class="zone zone--4" aria-label="Beruf und Bekanntheit">
+      <div class="zone__header">
+        <span class="zone__num">4</span>
+        <div>
+          <h2 class="zone__title">Beruf &amp; Bekanntheit</h2>
+          <p class="zone__hint">Wähle Branche &amp; Bekanntheitsgrad</p>
+        </div>
+      </div>
+      <div class="zone__content">
+
+        <div class="option-group">
+          <h3 class="og__label">Beruf / Branche</h3>
+          <div class="chips" id="grp-job"></div>
+        </div>
+
+        <div class="option-group">
+          <h3 class="og__label">Bekanntheitsgrad</h3>
+          <div class="chips" id="grp-famous"></div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ── Zone 3 · top-right · 180° ────────────────────────────────────── -->
+    <section class="zone zone--3" aria-label="Persönlichkeit">
+      <div class="zone__header">
+        <span class="zone__num">3</span>
+        <div>
+          <h2 class="zone__title">Persönlichkeit</h2>
+          <p class="zone__hint">Wähle bis zu 4 Eigenschaften</p>
+        </div>
+      </div>
+      <div class="zone__content">
+
+        <div class="option-group">
+          <div class="chips" id="grp-traits"></div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ── Zone 2 · bottom-left · 0° ────────────────────────────────────── -->
+    <section class="zone zone--2" aria-label="Hobbys">
+      <div class="zone__header">
+        <span class="zone__num">2</span>
+        <div>
+          <h2 class="zone__title">Hobbys &amp; Interessen</h2>
+          <p class="zone__hint">Wähle beliebig viele Interessen</p>
+        </div>
+      </div>
+      <div class="zone__content">
+
+        <div class="option-group">
+          <div class="chips" id="grp-hobbies"></div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ── Zone 1 · bottom-right · 0° ───────────────────────────────────── -->
+    <section class="zone zone--1" aria-label="Grunddaten">
+      <div class="zone__header">
+        <span class="zone__num">1</span>
+        <div>
+          <h2 class="zone__title">Grunddaten</h2>
+          <p class="zone__hint">Geschlecht · Alter · Herkunft</p>
+        </div>
+      </div>
+      <div class="zone__content">
+
+        <div class="option-group">
+          <h3 class="og__label">Geschlecht</h3>
+          <div class="chips" id="grp-gender"></div>
+        </div>
+
+        <div class="option-group">
+          <h3 class="og__label">Altersgruppe</h3>
+          <div class="chips" id="grp-age"></div>
+        </div>
+
+        <div class="option-group">
+          <h3 class="og__label">Herkunft</h3>
+          <div class="chips" id="grp-origin"></div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ── Central Preview Card ──────────────────────────────────────────── -->
+    <div class="persona-center" id="personaCenter">
+      <div class="pc-card">
+
+        <div class="pc-card__avatar">
+          <span id="avatarEmoji">🕵️</span>
+        </div>
+
+        <div class="pc-card__mystery">Unbekannte Person</div>
+
+        <!-- Clue reminder strip -->
+        <div class="pc-card__clue-strip" id="clueStrip"></div>
+
+        <div class="pc-card__rows">
+          <div class="pc-row">
+            <span class="pc-lbl">Geschlecht</span>
+            <span class="pc-val" id="previewGender">–</span>
+          </div>
+          <div class="pc-row">
+            <span class="pc-lbl">Alter</span>
+            <span class="pc-val" id="previewAge">–</span>
+          </div>
+          <div class="pc-row">
+            <span class="pc-lbl">Herkunft</span>
+            <span class="pc-val" id="previewOrigin">–</span>
+          </div>
+          <div class="pc-row pc-row--tags">
+            <span class="pc-lbl">Hobbys</span>
+            <span class="pc-val" id="previewHobbies">–</span>
+          </div>
+          <div class="pc-row pc-row--tags">
+            <span class="pc-lbl">Persönlichkeit</span>
+            <span class="pc-val" id="previewTraits">–</span>
+          </div>
+          <div class="pc-row">
+            <span class="pc-lbl">Beruf</span>
+            <span class="pc-val" id="previewJob">–</span>
+          </div>
+          <div class="pc-row">
+            <span class="pc-lbl">Bekanntheit</span>
+            <span class="pc-val" id="previewFamous">–</span>
+          </div>
+        </div>
+
+        <div class="pc-progress" id="pcProgress">
+          <div class="pc-progress__bar" id="pcProgressBar" style="width:0%"></div>
+        </div>
+
+        <button class="pc-btn pc-btn--finalize" id="finalizeBtn" disabled>
+          ✓ Auflösung anzeigen
+        </button>
+        <button class="pc-btn pc-btn--reset" id="resetBtn" type="button">
+          Auswahl zurücksetzen
+        </button>
+
+      </div>
+    </div>
+
+  </div><!-- .kc-layout -->
+
+  <!-- ── Back button ───────────────────────────────────────────────────── -->
+  <a href="../../" class="back-btn" aria-label="Zurück zum Menü">← Menü</a>
+
+  <!-- ══════════════════════════════════════════════════════════════════════
+       PHASE SCREENS – full-screen overlays
+  ══════════════════════════════════════════════════════════════════════ -->
+
+  <!-- ── Phase: INTRO ──────────────────────────────────────────────────── -->
+  <div class="phase-screen" id="phaseIntro" aria-modal="true" role="dialog" aria-labelledby="introTitle">
+    <div class="intro-wrapper">
+
+      <div class="intro-badge">🔍 Klischee-Check</div>
+
+      <div class="intro-mystery-icon" id="introIcon">🕵️</div>
+
+      <h1 class="intro-title" id="introTitle">Wer steckt dahinter?</h1>
+
+      <p class="intro-sub">
+        Lest die Hinweise – und baut gemeinsam eine Persona.
+        Danach kommt die Auflösung!
+      </p>
+
+      <div class="intro-clue-box">
+        <div class="intro-clue-label">🔎 Hinweise zur Person</div>
+        <div class="intro-clues" id="introClues"></div>
+      </div>
+
+      <div class="intro-instructions">
+        <div class="intro-instr-row">
+          <span class="intro-instr-num">1</span>
+          <span>Grunddaten wählen (Geschlecht, Alter, Herkunft)</span>
+        </div>
+        <div class="intro-instr-row">
+          <span class="intro-instr-num">2</span>
+          <span>Hobbys &amp; Interessen auswählen</span>
+        </div>
+        <div class="intro-instr-row">
+          <span class="intro-instr-num">3</span>
+          <span>Persönlichkeit einschätzen</span>
+        </div>
+        <div class="intro-instr-row">
+          <span class="intro-instr-num">4</span>
+          <span>Beruf &amp; Bekanntheit festlegen</span>
+        </div>
+      </div>
+
+      <button class="phase-btn phase-btn--start" id="startGameBtn">
+        Spiel starten ▶
+      </button>
+
+    </div>
+  </div>
+
+  <!-- ── Phase: REVEAL ─────────────────────────────────────────────────── -->
+  <div class="phase-screen phase-screen--hidden" id="phaseReveal" aria-modal="true" role="dialog" aria-labelledby="revealTitle">
+    <div class="reveal-wrapper">
+
+      <h2 class="reveal-title" id="revealTitle">Die Auflösung! 🎭</h2>
+
+      <div class="reveal-grid">
+
+        <!-- Left: built persona -->
+        <div class="reveal-col reveal-col--built">
+          <div class="reveal-col-header">Eure Persona</div>
+          <div class="reveal-items" id="revealBuilt"></div>
+        </div>
+
+        <!-- Center: score -->
+        <div class="reveal-score-col">
+          <div class="reveal-score-circle" id="revealScoreCircle">
+            <span class="reveal-score-num" id="revealScoreNum">0</span>
+            <span class="reveal-score-of">/ 7</span>
+          </div>
+          <div class="reveal-score-label">Treffer</div>
+          <div class="reveal-score-msg" id="revealScoreMsg"></div>
+        </div>
+
+        <!-- Right: real person -->
+        <div class="reveal-col reveal-col--real">
+          <div class="reveal-col-header">Die echte Person</div>
+          <div class="reveal-real-hero" id="revealRealHero"></div>
+          <div class="reveal-items" id="revealReal"></div>
+        </div>
+
+      </div>
+
+      <div class="reveal-bias-hint" id="revealBiasHint"></div>
+
+      <button class="phase-btn phase-btn--discuss" id="toDiscussBtn">
+        Zur Diskussion 💬
+      </button>
+
+    </div>
+  </div>
+
+  <!-- ── Phase: DISCUSS ────────────────────────────────────────────────── -->
+  <div class="phase-screen phase-screen--hidden" id="phaseDiscuss" aria-modal="true" role="dialog" aria-labelledby="discussTitle">
+    <div class="discuss-wrapper">
+
+      <h2 class="discuss-title" id="discussTitle">Warum habt ihr euch so entschieden? 🤔</h2>
+      <p class="discuss-sub">Wählt gemeinsam aus, was eure Einschätzung beeinflusst hat</p>
+
+      <div class="discuss-grid" id="discussGrid">
+        <!-- filled by JS -->
+      </div>
+
+      <div class="discuss-reflection" id="discussReflection"></div>
+
+      <div class="discuss-actions">
+        <button class="phase-btn phase-btn--new" id="newRoundBtn">
+          🔄 Neue Runde
+        </button>
+        <a href="../../" class="phase-btn phase-btn--menu">
+          ← Zurück zum Menü
+        </a>
+      </div>
+
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
