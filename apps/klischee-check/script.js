@@ -197,7 +197,7 @@ const PERSONAS = [
       ageRange: 'Unter 18',
       origin: 'Südasien',
       job: 'Politik & Aktivismus',
-      hobbies: ['Lesen', 'Lesen', 'Wandern & Natur'],
+      hobbies: ['Lesen', 'Wandern & Natur'],
       traits: ['Ehrgeizig', 'Mutig', 'Empathisch', 'Neugierig'],
       famousLevel: 'Weltberühmt',
     },
@@ -222,7 +222,7 @@ const PERSONAS = [
     realData: {
       gender: 'Männlich',
       ageRange: '36 – 45',
-      origin: 'Spanien',
+      origin: 'Portugal',
       job: 'Sport & Fitness',
       hobbies: ['Sport', 'Fitness & Gym', 'Reisen'],
       traits: ['Ehrgeizig', 'Strukturiert', 'Extrovertiert', 'Risikofreudig'],
@@ -245,7 +245,7 @@ const DATA = {
   ],
   origin: [
     'Deutschland', 'Österreich', 'Schweiz',
-    'USA', 'Großbritannien', 'Frankreich', 'Spanien', 'Italien',
+    'USA', 'Großbritannien', 'Frankreich', 'Spanien', 'Italien', 'Portugal',
     'Osteuropa', 'Skandinavien', 'Russland',
     'Ostasien', 'Südasien', 'Südostasien',
     'Afrika', 'Nordafrika / Naher Osten',
@@ -635,7 +635,7 @@ function renderDiscuss() {
       aria-pressed="false"
     >
       <div class="discuss-option__icon">${opt.icon}</div>
-      <div class="discuss-option__label">${opt.label.replace('\n', '<br>')}</div>
+      <div class="discuss-option__label">${opt.label.replace(/\n/g, '<br>')}</div>
       <div class="discuss-option__sub">${opt.sub}</div>
       <div class="discuss-option__check">✓</div>
     </button>
