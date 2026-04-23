@@ -17,6 +17,10 @@
 
 'use strict';
 
+/* Milliseconds to suppress the synthetic click that follows a pointerdown
+   touch event, preventing double-firing on multi-touch screens. */
+const TOUCH_DEBOUNCE_MS = 700;
+
 /* ── Pre-defined real personas ───────────────────────────────────────────── */
 const PERSONAS = [
   {
@@ -348,7 +352,18 @@ function buildChips(containerId, dataKey, type, max) {
     btn.dataset.value = value;
     btn.type = 'button';
 
+    btn.addEventListener('pointerdown', (e) => {
+      if (e.pointerType !== 'touch' && e.pointerType !== 'pen') return;
+      btn._touchHandled = true;
+      setTimeout(() => { btn._touchHandled = false; }, TOUCH_DEBOUNCE_MS);
+      if (type === 'single') {
+        handleSingle(dataKey, value, container);
+      } else {
+        handleMulti(dataKey, value, btn, max !== undefined ? max : Infinity);
+      }
+    });
     btn.addEventListener('click', () => {
+      if (btn._touchHandled) { btn._touchHandled = false; return; }
       if (type === 'single') {
         handleSingle(dataKey, value, container);
       } else {
@@ -642,7 +657,16 @@ function renderDiscuss() {
   `).join('');
 
   grid.querySelectorAll('.discuss-option').forEach((btn) => {
-    btn.addEventListener('click', () => toggleDiscussOption(btn));
+    btn.addEventListener('pointerdown', (e) => {
+      if (e.pointerType !== 'touch' && e.pointerType !== 'pen') return;
+      btn._touchHandled = true;
+      setTimeout(() => { btn._touchHandled = false; }, TOUCH_DEBOUNCE_MS);
+      toggleDiscussOption(btn);
+    });
+    btn.addEventListener('click', () => {
+      if (btn._touchHandled) { btn._touchHandled = false; return; }
+      toggleDiscussOption(btn);
+    });
   });
 
   updateDiscussReflection();
