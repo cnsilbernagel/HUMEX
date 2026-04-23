@@ -15,6 +15,10 @@
 
 'use strict';
 
+/* Milliseconds to suppress the synthetic click that follows a pointerdown
+   touch event, preventing double-firing on multi-touch screens. */
+const TOUCH_DEBOUNCE_MS = 700;
+
 /* ── Option data ─────────────────────────────────────────────────────────── */
 const DATA = {
   name: [
@@ -113,7 +117,7 @@ function buildChips(containerId, dataKey, type, max = Infinity) {
     btn.addEventListener('pointerdown', (e) => {
       if (e.pointerType !== 'touch' && e.pointerType !== 'pen') return;
       btn._touchHandled = true;
-      setTimeout(() => { btn._touchHandled = false; }, 700);
+      setTimeout(() => { btn._touchHandled = false; }, TOUCH_DEBOUNCE_MS);
       if (type === 'single') {
         handleSingle(dataKey, value, container);
       } else {

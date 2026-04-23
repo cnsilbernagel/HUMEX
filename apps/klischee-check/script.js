@@ -17,6 +17,10 @@
 
 'use strict';
 
+/* Milliseconds to suppress the synthetic click that follows a pointerdown
+   touch event, preventing double-firing on multi-touch screens. */
+const TOUCH_DEBOUNCE_MS = 700;
+
 /* ── Pre-defined real personas ───────────────────────────────────────────── */
 const PERSONAS = [
   {
@@ -351,7 +355,7 @@ function buildChips(containerId, dataKey, type, max) {
     btn.addEventListener('pointerdown', (e) => {
       if (e.pointerType !== 'touch' && e.pointerType !== 'pen') return;
       btn._touchHandled = true;
-      setTimeout(() => { btn._touchHandled = false; }, 700);
+      setTimeout(() => { btn._touchHandled = false; }, TOUCH_DEBOUNCE_MS);
       if (type === 'single') {
         handleSingle(dataKey, value, container);
       } else {
@@ -656,7 +660,7 @@ function renderDiscuss() {
     btn.addEventListener('pointerdown', (e) => {
       if (e.pointerType !== 'touch' && e.pointerType !== 'pen') return;
       btn._touchHandled = true;
-      setTimeout(() => { btn._touchHandled = false; }, 700);
+      setTimeout(() => { btn._touchHandled = false; }, TOUCH_DEBOUNCE_MS);
       toggleDiscussOption(btn);
     });
     btn.addEventListener('click', () => {

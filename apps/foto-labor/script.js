@@ -23,6 +23,10 @@
 
 'use strict';
 
+/* Milliseconds to suppress the synthetic click that follows a pointerdown
+   touch event, preventing double-firing on multi-touch screens. */
+const TOUCH_DEBOUNCE_MS = 700;
+
 /* ── Settings catalogue ──────────────────────────────────────────────────── */
 
 const SETTINGS = {
@@ -102,7 +106,7 @@ function onTap(el, handler) {
     pending = true;
     handler();
     /* Auto-clear in case the click event never fires (e.g. drag started) */
-    setTimeout(() => { pending = false; }, 700);
+    setTimeout(() => { pending = false; }, TOUCH_DEBOUNCE_MS);
   });
 
   el.addEventListener('click', () => {
