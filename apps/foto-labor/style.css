@@ -1,0 +1,686 @@
+/* ── Reset ─────────────────────────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+/* ── Variables ──────────────────────────────────────────────────────────────── */
+:root {
+  /* Zone 1 – blue */
+  --z1-bg:      #060e22;
+  --z1-border:  rgba(59, 130, 246, 0.30);
+  --z1-accent:  #3b82f6;
+  --z1-chip:    rgba(59, 130, 246, 0.12);
+  --z1-sel-bg:  rgba(59, 130, 246, 0.22);
+  --z1-sel-fc:  #93c5fd;
+
+  /* Zone 2 – violet */
+  --z2-bg:      #0d0820;
+  --z2-border:  rgba(139, 92, 246, 0.30);
+  --z2-accent:  #8b5cf6;
+  --z2-chip:    rgba(139, 92, 246, 0.10);
+  --z2-sel-bg:  rgba(139, 92, 246, 0.22);
+  --z2-sel-fc:  #c4b5fd;
+
+  /* Zone 3 – teal */
+  --z3-bg:      #021412;
+  --z3-border:  rgba(20, 184, 166, 0.30);
+  --z3-accent:  #14b8a6;
+  --z3-chip:    rgba(20, 184, 166, 0.10);
+  --z3-sel-bg:  rgba(20, 184, 166, 0.22);
+  --z3-sel-fc:  #5eead4;
+
+  /* Zone 4 – amber */
+  --z4-bg:      #1a0e02;
+  --z4-border:  rgba(245, 158, 11, 0.30);
+  --z4-accent:  #f59e0b;
+  --z4-chip:    rgba(245, 158, 11, 0.10);
+  --z4-sel-bg:  rgba(245, 158, 11, 0.22);
+  --z4-sel-fc:  #fcd34d;
+
+  --text:       #eeeeff;
+  --text-muted: #7777aa;
+  --font:       'Segoe UI', system-ui, sans-serif;
+  --radius-sm:  8px;
+  --radius-md:  14px;
+  --radius-lg:  20px;
+}
+
+/* ── Base ───────────────────────────────────────────────────────────────────── */
+html, body {
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  font-family: var(--font);
+  background: #080812;
+  color: var(--text);
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* ── Main grid ──────────────────────────────────────────────────────────────── */
+.fl-layout {
+  display: grid;
+  width: 100vw;
+  height: 100vh;
+  /* Two zone columns + auto-sized centre scene */
+  grid-template-columns: clamp(230px, 22vw, 370px) 1fr clamp(230px, 22vw, 370px);
+  grid-template-rows: 1fr 1fr;
+  grid-template-areas:
+    "zone4  scene  zone3"
+    "zone2  scene  zone1";
+  gap: 3px;
+  background: #050508;
+}
+
+/* ── Zone placement ─────────────────────────────────────────────────────────── */
+.zone--1 { grid-area: zone1; }
+.zone--2 { grid-area: zone2; }
+.zone--3 { grid-area: zone3; transform: rotate(180deg); }
+.zone--4 { grid-area: zone4; transform: rotate(180deg); }
+
+/* ── Zone base styles ───────────────────────────────────────────────────────── */
+.zone {
+  position: relative;
+  overflow: hidden;
+}
+.zone--1 { background: var(--z1-bg); border-top: 1px solid var(--z1-border); border-left:   1px solid var(--z1-border); }
+.zone--2 { background: var(--z2-bg); border-top: 1px solid var(--z2-border); border-right:  1px solid var(--z2-border); }
+.zone--3 { background: var(--z3-bg); border-bottom: 1px solid var(--z3-border); border-left:  1px solid var(--z3-border); }
+.zone--4 { background: var(--z4-bg); border-bottom: 1px solid var(--z4-border); border-right: 1px solid var(--z4-border); }
+
+/* ── Zone views (settings / photo) ─────────────────────────────────────────── */
+.zone__view {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+}
+.zone__view--hidden { display: none; }
+
+/* ── Zone header ────────────────────────────────────────────────────────────── */
+.zone__header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 18px 8px;
+  flex-shrink: 0;
+}
+.zone__num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  font-size: 0.9rem;
+  font-weight: 800;
+  flex-shrink: 0;
+  color: #fff;
+}
+.zone--1 .zone__num { background: var(--z1-accent); }
+.zone--2 .zone__num { background: var(--z2-accent); }
+.zone--3 .zone__num { background: var(--z3-accent); }
+.zone--4 .zone__num { background: var(--z4-accent); }
+
+.zone__title {
+  font-size: clamp(0.85rem, 1.6vw, 1.15rem);
+  font-weight: 700;
+  line-height: 1.2;
+}
+.zone--1 .zone__title { color: var(--z1-sel-fc); }
+.zone--2 .zone__title { color: var(--z2-sel-fc); }
+.zone--3 .zone__title { color: var(--z3-sel-fc); }
+.zone--4 .zone__title { color: var(--z4-sel-fc); }
+
+.zone__hint {
+  font-size: 0.68rem;
+  color: var(--text-muted);
+  margin-top: 1px;
+}
+
+/* ── Zone content (scrollable settings area) ────────────────────────────────── */
+.zone__content {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 4px 14px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255,255,255,0.12) transparent;
+}
+.zone__content::-webkit-scrollbar       { width: 3px; }
+.zone__content::-webkit-scrollbar-track { background: transparent; }
+.zone__content::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.12); border-radius: 3px; }
+
+/* ── Setting groups ─────────────────────────────────────────────────────────── */
+.setting-group {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.sg__label {
+  font-size: 0.64rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+}
+
+/* ── Chips ──────────────────────────────────────────────────────────────────── */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 11px;
+  border-radius: 999px;
+  font-size: clamp(0.65rem, 1.1vw, 0.82rem);
+  font-weight: 500;
+  cursor: pointer;
+  border: 1.5px solid transparent;
+  color: var(--text);
+  transition: background 0.1s, border-color 0.1s, transform 0.08s;
+  touch-action: manipulation;
+  min-height: 32px;
+  -webkit-tap-highlight-color: transparent;
+}
+.chip:active { transform: scale(0.93); }
+
+.zone--1 .chip { background: var(--z1-chip); }
+.zone--2 .chip { background: var(--z2-chip); }
+.zone--3 .chip { background: var(--z3-chip); }
+.zone--4 .chip { background: var(--z4-chip); }
+
+.zone--1 .chip--selected { background: var(--z1-sel-bg); border-color: var(--z1-accent); color: var(--z1-sel-fc); font-weight: 700; }
+.zone--2 .chip--selected { background: var(--z2-sel-bg); border-color: var(--z2-accent); color: var(--z2-sel-fc); font-weight: 700; }
+.zone--3 .chip--selected { background: var(--z3-sel-bg); border-color: var(--z3-accent); color: var(--z3-sel-fc); font-weight: 700; }
+.zone--4 .chip--selected { background: var(--z4-sel-bg); border-color: var(--z4-accent); color: var(--z4-sel-fc); font-weight: 700; }
+
+/* ── Capture button ─────────────────────────────────────────────────────────── */
+.capture-btn {
+  width: calc(100% - 28px);
+  margin: 6px 14px 12px;
+  padding: 13px 16px;
+  flex-shrink: 0;
+  font-size: clamp(0.9rem, 1.5vw, 1.05rem);
+  font-weight: 700;
+  border: none;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: opacity 0.15s, transform 0.1s;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  color: #fff;
+  letter-spacing: 0.03em;
+}
+.capture-btn:active { transform: scale(0.97); opacity: 0.85; }
+.zone--1 .capture-btn { background: var(--z1-accent); }
+.zone--2 .capture-btn { background: var(--z2-accent); }
+.zone--3 .capture-btn { background: var(--z3-accent); }
+.zone--4 .capture-btn { background: var(--z4-accent); }
+
+/* ── Photo view ─────────────────────────────────────────────────────────────── */
+.zone__view--photo {
+  padding: 10px 14px;
+  gap: 8px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255,255,255,0.12) transparent;
+}
+
+/* ── Photo frame (the "snapshot") ──────────────────────────────────────────── */
+.photo-frame {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  position: relative;
+  flex-shrink: 0;
+  border: 2px solid rgba(255,255,255,0.12);
+  background: #000;
+}
+
+/* ── Mini-scene inside photo frame ─────────────────────────────────────────── */
+.mini-scene {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  /* Sky-to-ground gradient matching main scene */
+  background: linear-gradient(
+    to bottom,
+    #0a1628 0%,
+    #1a3d78 32%,
+    #c95c2a 60%,
+    #e8a030 72%,
+    #3d6828 80%,
+    #2a4a1e 100%
+  );
+}
+
+.ms-mountains {
+  position: absolute;
+  bottom: 22%;
+  left: 0; right: 0;
+  height: 25%;
+  background: linear-gradient(to bottom, #1a2042, #0d1530);
+  clip-path: polygon(
+    0% 100%, 0% 75%, 8% 38%, 18% 82%, 28% 18%, 40% 72%,
+    50% 32%, 62% 78%, 73% 12%, 85% 62%, 93% 28%, 100% 52%, 100% 100%
+  );
+}
+
+.ms-trees-left {
+  position: absolute;
+  bottom: 20%;
+  left: 0;
+  width: 14%;
+  height: 28%;
+  background: #1c3d1c;
+  clip-path: polygon(
+    50% 0%, 0% 55%, 20% 52%, 5% 75%, 25% 70%, 10% 100%, 90% 100%,
+    75% 70%, 95% 75%, 80% 52%, 100% 55%
+  );
+}
+.ms-trees-right {
+  position: absolute;
+  bottom: 20%;
+  right: 0;
+  width: 14%;
+  height: 28%;
+  background: #1c3d1c;
+  clip-path: polygon(
+    50% 0%, 0% 55%, 20% 52%, 5% 75%, 25% 70%, 10% 100%, 90% 100%,
+    75% 70%, 95% 75%, 80% 52%, 100% 55%
+  );
+}
+
+.ms-ground {
+  position: absolute;
+  bottom: 0; left: 0; right: 0;
+  height: 22%;
+  background: linear-gradient(to bottom, #4a7c3a, #2a4a1e);
+}
+
+.ms-deer {
+  position: absolute;
+  bottom: 20%;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: clamp(1rem, 3vw, 1.8rem);
+  line-height: 1;
+  pointer-events: none;
+}
+
+.ms-bird {
+  position: absolute;
+  top: 20%;
+  left: 65%;
+  font-size: clamp(0.6rem, 1.5vw, 1rem);
+  line-height: 1;
+  pointer-events: none;
+}
+
+.ms-flowers {
+  position: absolute;
+  bottom: 21%;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 0.7rem;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+/* Noise overlays for high-ISO photos */
+.mini-scene--noisy-1::after,
+.mini-scene--noisy-2::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 10;
+}
+.mini-scene--noisy-1::after {
+  background-image: repeating-conic-gradient(
+    rgba(180,180,180,0.12) 0° 10deg,
+    transparent 10deg 30deg
+  );
+  mix-blend-mode: overlay;
+}
+.mini-scene--noisy-2::after {
+  background-image: repeating-conic-gradient(
+    rgba(200,200,200,0.25) 0° 8deg,
+    transparent 8deg 20deg
+  );
+  mix-blend-mode: overlay;
+}
+
+/* Motion-blur class for the photo frame */
+.photo-frame--motion::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 9;
+  pointer-events: none;
+  /* horizontal streak overlay */
+  background: repeating-linear-gradient(
+    90deg,
+    transparent,
+    transparent 4px,
+    rgba(255,255,255,0.03) 4px,
+    rgba(255,255,255,0.03) 6px
+  );
+}
+
+/* ── Photo evaluation ───────────────────────────────────────────────────────── */
+.photo-eval { flex-shrink: 0; }
+
+.photo-rating {
+  font-size: clamp(0.8rem, 1.4vw, 1rem);
+  font-weight: 700;
+  padding: 7px 10px;
+  border-radius: var(--radius-sm);
+  text-align: center;
+  margin-bottom: 6px;
+}
+.rating--great { background: rgba(34, 197, 94, 0.18); color: #86efac; border: 1px solid rgba(34,197,94,0.35); }
+.rating--ok    { background: rgba(234, 179, 8, 0.18);  color: #fde68a; border: 1px solid rgba(234,179,8,0.35); }
+.rating--poor  { background: rgba(239, 68, 68, 0.18);  color: #fca5a5; border: 1px solid rgba(239,68,68,0.35); }
+
+.eval-items {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.eval-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: clamp(0.62rem, 1.1vw, 0.78rem);
+  padding: 4px 8px;
+  border-radius: 6px;
+  line-height: 1.4;
+}
+.eval-item--good  { background: rgba(34, 197, 94, 0.10); color: #86efac; }
+.eval-item--warn  { background: rgba(234, 179, 8, 0.10);  color: #fde68a; }
+.eval-item--bad   { background: rgba(239, 68, 68, 0.10);  color: #fca5a5; }
+
+.eval-icon { flex-shrink: 0; }
+.eval-text { flex: 1; }
+
+/* ── Retake button ──────────────────────────────────────────────────────────── */
+.retake-btn {
+  width: 100%;
+  margin-top: 2px;
+  padding: 11px 14px;
+  flex-shrink: 0;
+  font-size: clamp(0.8rem, 1.3vw, 0.95rem);
+  font-weight: 700;
+  border: none;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: opacity 0.15s, transform 0.1s;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  color: #fff;
+  background: rgba(255,255,255,0.12);
+  border: 1px solid rgba(255,255,255,0.18);
+}
+.retake-btn:active { transform: scale(0.97); opacity: 0.85; }
+
+/* ── Scene wrapper ──────────────────────────────────────────────────────────── */
+.scene-wrap {
+  grid-area: scene;
+  position: relative;
+  overflow: hidden;
+  background: #080814;
+}
+
+/* ── Main animated scene ────────────────────────────────────────────────────── */
+.scene {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  /* Sky-to-ground golden-hour gradient */
+  background: linear-gradient(
+    to bottom,
+    #0a1628 0%,
+    #1a3d78 32%,
+    #c95c2a 60%,
+    #e8a030 72%,
+    #3d6828 80%,
+    #2a4a1e 100%
+  );
+}
+
+/* Sun glow */
+.scene__sun {
+  position: absolute;
+  bottom: 26%;
+  left: 56%;
+  width: clamp(60px, 8%, 130px);
+  aspect-ratio: 1;
+  background: radial-gradient(circle, #ffe0a0 0%, #ff8c00 55%, transparent 80%);
+  border-radius: 50%;
+  filter: blur(12px);
+  opacity: 0.85;
+  z-index: 1;
+}
+
+/* Clouds */
+.scene__cloud {
+  position: absolute;
+  border-radius: 100px;
+  background: rgba(255, 245, 220, 0.55);
+  filter: blur(3px);
+  z-index: 2;
+}
+.scene__cloud--1 {
+  width: clamp(100px, 14%, 240px);
+  height: clamp(28px, 3.5%, 55px);
+  top: 12%;
+  animation: cloud-drift-1 50s linear infinite;
+}
+.scene__cloud--2 {
+  width: clamp(70px, 10%, 170px);
+  height: clamp(20px, 2.5%, 42px);
+  top: 20%;
+  animation: cloud-drift-2 75s linear infinite -30s;
+}
+@keyframes cloud-drift-1 {
+  from { left: -18%; }
+  to   { left: 115%; }
+}
+@keyframes cloud-drift-2 {
+  from { left: -12%; }
+  to   { left: 115%; }
+}
+
+/* Mountains */
+.scene__mountains {
+  position: absolute;
+  bottom: 18%;
+  left: 0; right: 0;
+  height: 26%;
+  background: linear-gradient(to bottom, #1e2550, #0e1530);
+  clip-path: polygon(
+    0% 100%, 0% 72%, 7% 40%, 16% 82%, 27% 18%, 38% 74%,
+    50% 34%, 61% 78%, 72% 12%, 83% 65%, 92% 28%, 100% 55%, 100% 100%
+  );
+  z-index: 3;
+}
+
+/* Side trees */
+.scene__trees-left,
+.scene__trees-right {
+  position: absolute;
+  bottom: 18%;
+  height: 30%;
+  width: 13%;
+  background: #1a3a1a;
+  z-index: 4;
+}
+.scene__trees-left {
+  left: 0;
+  clip-path: polygon(
+    45% 0%, 0% 50%, 18% 48%, 2% 68%, 22% 64%, 6% 100%, 94% 100%, 78% 64%, 98% 68%, 82% 48%, 100% 50%
+  );
+}
+.scene__trees-right {
+  right: 0;
+  clip-path: polygon(
+    55% 0%, 0% 50%, 18% 48%, 2% 68%, 22% 64%, 6% 100%, 94% 100%, 78% 64%, 98% 68%, 82% 48%, 100% 50%
+  );
+}
+
+/* Ground */
+.scene__ground {
+  position: absolute;
+  bottom: 0; left: 0; right: 0;
+  height: 20%;
+  background: linear-gradient(to bottom, #4a7c3a, #2a4a1e);
+  z-index: 5;
+}
+
+/* Deer */
+.scene__deer {
+  position: absolute;
+  bottom: 18%;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: clamp(3.5rem, 7vw, 8rem);
+  line-height: 1;
+  z-index: 7;
+  pointer-events: none;
+  animation: deer-breathe 5s ease-in-out infinite;
+  filter: drop-shadow(0 4px 12px rgba(0,0,0,0.6));
+}
+@keyframes deer-breathe {
+  0%, 100% { transform: translateX(-50%) scaleY(1) scaleX(1); }
+  50%       { transform: translateX(-50%) scaleY(1.015) scaleX(0.99); }
+}
+
+/* Birds */
+.scene__bird {
+  position: absolute;
+  line-height: 1;
+  z-index: 6;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 4px rgba(0,0,0,0.5));
+}
+.scene__bird--1 {
+  top: 16%;
+  font-size: clamp(1.6rem, 3.5vw, 4rem);
+  animation: bird-fly-lr 14s linear infinite;
+}
+.scene__bird--2 {
+  top: 24%;
+  font-size: clamp(1rem, 2vw, 2.5rem);
+  animation: bird-fly-rl 22s linear infinite -8s;
+}
+@keyframes bird-fly-lr {
+  0%   { left: -8%; transform: scaleX(-1); }
+  100% { left: 108%; transform: scaleX(-1); }
+}
+@keyframes bird-fly-rl {
+  0%   { left: 108%; transform: scaleX(1); }
+  100% { left: -8%;  transform: scaleX(1); }
+}
+
+/* Butterfly */
+.scene__butterfly {
+  position: absolute;
+  bottom: 26%;
+  left: 38%;
+  font-size: clamp(1rem, 2vw, 2rem);
+  z-index: 8;
+  pointer-events: none;
+  animation: butterfly 4s ease-in-out infinite;
+}
+@keyframes butterfly {
+  0%   { transform: translate(0,   0);    }
+  20%  { transform: translate(8px, -12px);}
+  45%  { transform: translate(-6px,-8px); }
+  65%  { transform: translate(4px, -18px);}
+  80%  { transform: translate(-4px,-5px); }
+  100% { transform: translate(0,   0);    }
+}
+
+/* Foreground flowers */
+.scene__flowers {
+  position: absolute;
+  bottom: 18%;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: clamp(8px, 1.5vw, 18px);
+  font-size: clamp(1rem, 2vw, 2.2rem);
+  z-index: 9;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 6px rgba(0,0,0,0.4));
+}
+
+/* LIVE badge */
+.scene__live-badge {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: #ff4444;
+  background: rgba(0,0,0,0.55);
+  padding: 3px 10px;
+  border-radius: 999px;
+  z-index: 20;
+  animation: live-blink 2s ease-in-out infinite;
+}
+@keyframes live-blink {
+  0%, 100% { opacity: 1; }
+  50%       { opacity: 0.55; }
+}
+
+/* Focus ring overlay on main scene */
+.scene__focus-ring {
+  position: absolute;
+  border: 2px solid rgba(255,255,255,0.55);
+  border-radius: 6px;
+  z-index: 15;
+  pointer-events: none;
+  transition: all 0.4s ease;
+  opacity: 0;
+}
+.scene__focus-ring--active { opacity: 1; }
+
+/* ── Back button ────────────────────────────────────────────────────────────── */
+.back-btn {
+  position: fixed;
+  bottom: 16px;
+  left: 16px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 20px;
+  background: rgba(255,255,255,0.07);
+  border: 1px solid rgba(255,255,255,0.15);
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-decoration: none;
+  cursor: pointer;
+  z-index: 50;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 0.15s, color 0.15s;
+}
+.back-btn:active {
+  background: rgba(255,255,255,0.14);
+  color: var(--text);
+}

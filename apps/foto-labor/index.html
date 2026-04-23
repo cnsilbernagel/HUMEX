@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>Foto-Labor – TAURUS</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <!--
+    LAYOUT: 2-row × 3-column CSS-grid
+    ┌──────────┬─────────────────────────┬──────────┐
+    │  Zone 4  │                         │  Zone 3  │  ← rotated 180°
+    │ (180°)   │      LIVE  SZENE        │  (180°)  │
+    ├──────────┤   (zentrierte Spalte,   ├──────────┤
+    │  Zone 2  │    beide Zeilen)        │  Zone 1  │  ← normal
+    │   (0°)   │                         │   (0°)   │
+    └──────────┴─────────────────────────┴──────────┘
+    Zones 3 & 4 are CSS-rotated 180° so players sitting at the top
+    of the table see their zone right-side-up.
+  -->
+
+  <div class="fl-layout">
+
+    <!-- Zone 4 · top-left · 180° -->
+    <section class="zone zone--4" id="zone-4"></section>
+
+    <!-- Animated live scene – spans both grid rows -->
+    <div class="scene-wrap" id="sceneWrap">
+      <div class="scene" id="mainScene">
+        <!-- Sky layers -->
+        <div class="scene__sky"></div>
+        <div class="scene__sun"></div>
+
+        <!-- Clouds -->
+        <div class="scene__cloud scene__cloud--1"></div>
+        <div class="scene__cloud scene__cloud--2"></div>
+
+        <!-- Mountains silhouette -->
+        <div class="scene__mountains"></div>
+
+        <!-- Side trees -->
+        <div class="scene__trees-left"></div>
+        <div class="scene__trees-right"></div>
+
+        <!-- Ground -->
+        <div class="scene__ground"></div>
+
+        <!-- Focal subject: deer -->
+        <div class="scene__deer" aria-hidden="true">🦌</div>
+
+        <!-- Animated birds -->
+        <div class="scene__bird scene__bird--1" aria-hidden="true">🦅</div>
+        <div class="scene__bird scene__bird--2" aria-hidden="true">🕊️</div>
+
+        <!-- Butterfly near deer -->
+        <div class="scene__butterfly" aria-hidden="true">🦋</div>
+
+        <!-- Foreground flowers -->
+        <div class="scene__flowers" aria-hidden="true">
+          <span>🌸</span><span>🌻</span><span>🌸</span>
+        </div>
+
+        <!-- LIVE indicator -->
+        <div class="scene__live-badge">● LIVE</div>
+
+        <!-- Depth-of-field focus ring (shown when wide aperture is active) -->
+        <div class="scene__focus-ring" id="focusRing"></div>
+      </div>
+    </div>
+
+    <!-- Zone 3 · top-right · 180° -->
+    <section class="zone zone--3" id="zone-3"></section>
+
+    <!-- Zone 2 · bottom-left · 0° -->
+    <section class="zone zone--2" id="zone-2"></section>
+
+    <!-- Zone 1 · bottom-right · 0° -->
+    <section class="zone zone--1" id="zone-1"></section>
+
+  </div><!-- .fl-layout -->
+
+  <!-- Back button (fixed, bottom-left) -->
+  <a href="../../" class="back-btn" aria-label="Zurück zum Menü">← Menü</a>
+
+  <script src="script.js"></script>
+</body>
+</html>
