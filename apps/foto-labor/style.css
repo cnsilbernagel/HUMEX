@@ -195,8 +195,7 @@ html, body {
   border-radius: 100px;
   filter: blur(2px);
 }
-.vf-scene--nature .vfs__cloud,
-.vf-scene--beach  .vfs__cloud { background: rgba(255,245,220,.5); }
+.vf-scene--nature .vfs__cloud { background: rgba(255,245,220,.5); }
 .vf-scene--beach  .vfs__cloud { background: rgba(255,200,150,.45); }
 .vf-scene--city   .vfs__cloud { background: rgba(80,80,120,.4); }
 
@@ -340,7 +339,7 @@ html, body {
   transition: filter 0.2s ease;
 }
 .vf-scene--nature .vfs__ground { height: 20%; background: linear-gradient(to bottom, #4a7c3a, #2a4a1e); }
-.vf-scene--city   .vfs__ground { height: 21%; background: linear-gradient(to bottom, #12121e, #08080f); }
+.vf-scene--city   .vfs__ground { height: 20%; background: linear-gradient(to bottom, #12121e, #08080f); }
 .vf-scene--beach  .vfs__ground { height: 30%; background: linear-gradient(170deg, #2870c0 0%, #1858a8 100%); }
 
 /* Beach wave animation */
