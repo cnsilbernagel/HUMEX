@@ -20,8 +20,7 @@
 
 /* ── PDF.js worker ───────────────────────────────────────────────────────── */
 if (typeof pdfjsLib !== 'undefined') {
-  pdfjsLib.GlobalWorkerOptions.workerSrc =
-    'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  pdfjsLib.GlobalWorkerOptions.workerSrc = 'lib/pdf.worker.min.js';
 }
 
 /* ── Constants ───────────────────────────────────────────────────────────── */
@@ -404,8 +403,8 @@ function hideOverlay(zoneNum) {
 async function init() {
   if (typeof pdfjsLib === 'undefined') {
     console.error(
-      'PDF.js wurde nicht geladen. Internetzugang prüfen oder ' +
-      'PDF.js lokal einbinden (siehe magazines/README.md).'
+      'PDF.js wurde nicht geladen. Bitte lib/pdf.min.js und ' +
+      'lib/pdf.worker.min.js herunterladen (siehe lib/README.md).'
     );
   }
 

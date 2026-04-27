@@ -20,14 +20,5 @@ Lege hier deine PDF-Dateien ab und trage sie in `catalog.json` ein.
 ## Hinweis zu PDF.js
 
 Die Anwendung verwendet [PDF.js](https://mozilla.github.io/pdf.js/) zum Rendern der PDFs.
-PDF.js wird über ein CDN geladen (`cdnjs.cloudflare.com`).
-Stelle sicher, dass der TAURUS-Tisch Internetzugang hat,
-**oder** lade die Bibliothek lokal herunter:
-
-```
-apps/magazin-reader/lib/pdf.min.js
-apps/magazin-reader/lib/pdf.worker.min.js
-```
-
-Passe dann in `index.html` den `<script>`-Tag und in `script.js` die
-`workerSrc`-Zeile entsprechend an.
+PDF.js wird **lokal** eingebunden – bitte zuerst die Anleitung unter
+`apps/magazin-reader/lib/README.md` lesen und die beiden Dateien herunterladen.

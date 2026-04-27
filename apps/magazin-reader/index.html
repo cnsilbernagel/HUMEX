@@ -53,8 +53,12 @@
   <!-- Back button -->
   <a href="../../" class="back-btn" aria-label="Zurück zum Menü">← Menü</a>
 
-  <!-- PDF.js (CDN – needs internet; see magazines/README.md for offline setup) -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <!--
+    PDF.js – lokale Bibliothek (keine CDN-Abhängigkeit).
+    Bitte zuerst apps/magazin-reader/lib/README.md lesen und
+    pdf.min.js + pdf.worker.min.js in apps/magazin-reader/lib/ ablegen.
+  -->
+  <script src="lib/pdf.min.js"></script>
   <script src="script.js"></script>
 </body>
 </html>
