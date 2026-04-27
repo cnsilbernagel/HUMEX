@@ -38,9 +38,8 @@
   --text:       #eeeeff;
   --text-muted: #7777aa;
   --font:       'Segoe UI', system-ui, sans-serif;
-  --radius-sm:  8px;
-  --radius-md:  14px;
-  --radius-lg:  20px;
+  --radius-sm:  7px;
+  --radius-md:  12px;
 }
 
 /* ── Base ───────────────────────────────────────────────────────────────────── */
@@ -57,17 +56,16 @@ html, body {
   -webkit-tap-highlight-color: transparent;
 }
 
-/* ── Main grid ──────────────────────────────────────────────────────────────── */
+/* ── 2×2 main grid ──────────────────────────────────────────────────────────── */
 .fl-layout {
   display: grid;
   width: 100vw;
   height: 100vh;
-  /* Two zone columns + auto-sized centre scene */
-  grid-template-columns: clamp(230px, 22vw, 370px) 1fr clamp(230px, 22vw, 370px);
+  grid-template-columns: 1fr 1fr;
   grid-template-rows: 1fr 1fr;
   grid-template-areas:
-    "zone4  scene  zone3"
-    "zone2  scene  zone1";
+    "zone4 zone3"
+    "zone2 zone1";
   gap: 3px;
   background: #050508;
 }
@@ -78,13 +76,13 @@ html, body {
 .zone--3 { grid-area: zone3; transform: rotate(180deg); }
 .zone--4 { grid-area: zone4; transform: rotate(180deg); }
 
-/* ── Zone base styles ───────────────────────────────────────────────────────── */
+/* ── Zone base ──────────────────────────────────────────────────────────────── */
 .zone {
   position: relative;
   overflow: hidden;
 }
-.zone--1 { background: var(--z1-bg); border-top: 1px solid var(--z1-border); border-left:   1px solid var(--z1-border); }
-.zone--2 { background: var(--z2-bg); border-top: 1px solid var(--z2-border); border-right:  1px solid var(--z2-border); }
+.zone--1 { background: var(--z1-bg); border-top: 1px solid var(--z1-border); border-left:  1px solid var(--z1-border); }
+.zone--2 { background: var(--z2-bg); border-top: 1px solid var(--z2-border); border-right: 1px solid var(--z2-border); }
 .zone--3 { background: var(--z3-bg); border-bottom: 1px solid var(--z3-border); border-left:  1px solid var(--z3-border); }
 .zone--4 { background: var(--z4-bg); border-bottom: 1px solid var(--z4-border); border-right: 1px solid var(--z4-border); }
 
@@ -97,25 +95,548 @@ html, body {
 }
 .zone__view--hidden { display: none; }
 
-/* ── Zone header ────────────────────────────────────────────────────────────── */
+/* ════════════════════════════════════════════════════════════════════════════
+   SETTINGS VIEW
+   ════════════════════════════════════════════════════════════════════════════ */
+
+/* ── Viewfinder wrapper ─────────────────────────────────────────────────────── */
+.vf-wrap {
+  flex: 1 1 0;
+  min-height: 0;
+  position: relative;
+  background: #000;
+  overflow: hidden;
+}
+
+/* ── Live scene ─────────────────────────────────────────────────────────────── */
+.vf-scene {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  transition: filter 0.2s ease;
+}
+
+/* Nature – golden hour */
+.vf-scene--nature {
+  background: linear-gradient(
+    to bottom,
+    #0a1628 0%, #1a3d78 30%, #c95c2a 58%, #e8a030 70%, #3d6828 78%, #2a4a1e 100%
+  );
+}
+/* City – night */
+.vf-scene--city {
+  background: linear-gradient(
+    to bottom,
+    #020210 0%, #05051c 40%, #0c0530 65%, #15073a 100%
+  );
+}
+/* Beach – sunset */
+.vf-scene--beach {
+  background: linear-gradient(
+    to bottom,
+    #1a053a 0%, #c03050 28%, #e06020 52%, #e89030 66%, #2868b0 74%, #1858a8 100%
+  );
+}
+
+/* ── Stars (city only) ──────────────────────────────────────────────────────── */
+.vf-scene--city::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background-image:
+    radial-gradient(1px 1px at  8% 10%, #fff, transparent),
+    radial-gradient(1px 1px at 18%  5%, #fff, transparent),
+    radial-gradient(1px 1px at 30% 14%, rgba(255,255,255,.7), transparent),
+    radial-gradient(1px 1px at 45%  8%, #fff, transparent),
+    radial-gradient(1px 1px at 55% 18%, rgba(255,255,255,.6), transparent),
+    radial-gradient(1px 1px at 68%  6%, #fff, transparent),
+    radial-gradient(1px 1px at 78% 15%, rgba(255,255,255,.8), transparent),
+    radial-gradient(1px 1px at 88%  9%, #fff, transparent),
+    radial-gradient(1px 1px at 12% 25%, rgba(255,255,255,.5), transparent),
+    radial-gradient(1px 1px at 36% 22%, rgba(255,255,255,.6), transparent),
+    radial-gradient(1px 1px at 60% 27%, rgba(255,255,255,.5), transparent),
+    radial-gradient(1px 1px at 82% 20%, rgba(255,255,255,.6), transparent);
+}
+
+/* ── Sun/moon ───────────────────────────────────────────────────────────────── */
+.vfs__sun {
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 2;
+  transition: filter 0.2s ease;
+}
+.vf-scene--nature .vfs__sun {
+  bottom: 24%; left: 55%; width: 9%; aspect-ratio: 1;
+  background: radial-gradient(circle, #ffe0a0 0%, #ff8c00 50%, transparent 78%);
+  filter: blur(7px); opacity: .88;
+}
+.vf-scene--city .vfs__sun {
+  top: 10%; left: 22%; width: 2.5%; aspect-ratio: 1;
+  background: radial-gradient(circle, #fff 0%, #ffffe0 55%, transparent 100%);
+  filter: blur(0.5px); opacity: .85;
+}
+.vf-scene--beach .vfs__sun {
+  bottom: 27%; left: 48%; transform: translateX(-50%); width: 12%; aspect-ratio: 1;
+  background: radial-gradient(circle, #fff8c0 0%, #ff8c00 42%, transparent 68%);
+  filter: blur(6px); opacity: .92;
+}
+
+/* ── Clouds ─────────────────────────────────────────────────────────────────── */
+.vfs__clouds {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 3;
+}
+.vfs__cloud {
+  position: absolute;
+  border-radius: 100px;
+  filter: blur(2px);
+}
+.vf-scene--nature .vfs__cloud,
+.vf-scene--beach  .vfs__cloud { background: rgba(255,245,220,.5); }
+.vf-scene--beach  .vfs__cloud { background: rgba(255,200,150,.45); }
+.vf-scene--city   .vfs__cloud { background: rgba(80,80,120,.4); }
+
+.vfs__cloud--1 { width: 16%; height: 4%;  top: 11%; animation: vfs-cloud-a 48s linear infinite; }
+.vfs__cloud--2 { width: 11%; height: 3%;  top: 20%; animation: vfs-cloud-b 68s linear infinite -22s; }
+@keyframes vfs-cloud-a { from { left: -18%; } to { left: 116%; } }
+@keyframes vfs-cloud-b { from { left: -12%; } to { left: 116%; } }
+
+/* ── Back layer (mountains / buildings / horizon) ───────────────────────────── */
+.vfs__back {
+  position: absolute;
+  left: 0; right: 0;
+  z-index: 4;
+  transition: filter 0.2s ease;
+}
+.vf-scene--nature .vfs__back {
+  bottom: 18%; height: 28%;
+  background: linear-gradient(to bottom, #1e2550, #0e1530);
+  clip-path: polygon(
+    0% 100%, 0% 72%, 7% 40%, 16% 82%, 27% 18%, 38% 74%,
+    50% 34%, 61% 78%, 72% 12%, 83% 65%, 92% 28%, 100% 55%, 100% 100%
+  );
+}
+.vf-scene--city .vfs__back {
+  bottom: 19%; height: 54%;
+  background: linear-gradient(to bottom, #0a0a28, #05051a);
+  clip-path: polygon(
+    0%   100%, 0%   62%, 4%   62%, 4%   34%, 8%   34%, 8%   62%,
+    11%  62%, 11%  44%, 15%  44%, 15%  62%,
+    18%  62%, 18%  22%, 21%  22%, 21%  62%,
+    25%  62%, 25%  48%, 29%  48%, 29%  62%,
+    32%  62%, 32%  38%, 36%  38%, 36%  62%,
+    39%  62%, 39%  52%, 42%  52%, 42%  62%,
+    45%  62%, 45%  28%, 48%  28%, 48%  17%, 52%  17%, 52%  62%,
+    55%  62%, 55%  42%, 58%  42%, 58%  62%,
+    62%  62%, 62%  30%, 66%  30%, 66%  62%,
+    70%  62%, 70%  48%, 73%  48%, 73%  62%,
+    76%  62%, 76%  24%, 80%  24%, 80%  62%,
+    84%  62%, 84%  46%, 87%  46%, 87%  62%,
+    91%  62%, 91%  34%, 95%  34%, 95%  62%,
+    100% 62%, 100% 100%
+  );
+}
+.vf-scene--beach .vfs__back {
+  bottom: 29%; height: 3%;
+  background: rgba(15, 35, 75, 0.55);
+  clip-path: none;
+}
+
+/* ── City window lights ─────────────────────────────────────────────────────── */
+.vfs__city-lights {
+  position: absolute;
+  bottom: 19%; left: 0; right: 0;
+  height: 50%;
+  z-index: 5;
+  pointer-events: none;
+  display: none;
+  background-image:
+    radial-gradient(2px 2px at  5% 58%, rgba(255,220,100,.9), transparent),
+    radial-gradient(2px 2px at  8% 48%, rgba(255,220,100,.7), transparent),
+    radial-gradient(2px 2px at 10% 68%, rgba(200,220,255,.8), transparent),
+    radial-gradient(2px 2px at 14% 40%, rgba(255,220,100,.9), transparent),
+    radial-gradient(2px 2px at 19% 54%, rgba(255,220,100,.6), transparent),
+    radial-gradient(2px 2px at 22% 38%, rgba(200,220,255,.9), transparent),
+    radial-gradient(2px 2px at 26% 62%, rgba(255,180,100,.8), transparent),
+    radial-gradient(2px 2px at 30% 44%, rgba(255,220,100,.9), transparent),
+    radial-gradient(2px 2px at 33% 56%, rgba(200,220,255,.7), transparent),
+    radial-gradient(2px 2px at 37% 42%, rgba(255,220,100,.9), transparent),
+    radial-gradient(2px 2px at 46% 30%, rgba(255,220,100,.8), transparent),
+    radial-gradient(2px 2px at 49% 20%, rgba(200,220,255,.9), transparent),
+    radial-gradient(2px 2px at 52% 35%, rgba(255,220,100,.7), transparent),
+    radial-gradient(2px 2px at 56% 44%, rgba(255,180,100,.9), transparent),
+    radial-gradient(2px 2px at 63% 32%, rgba(255,220,100,.9), transparent),
+    radial-gradient(2px 2px at 67% 48%, rgba(200,220,255,.8), transparent),
+    radial-gradient(2px 2px at 71% 38%, rgba(255,100,100,.7), transparent),
+    radial-gradient(2px 2px at 77% 26%, rgba(255,220,100,.9), transparent),
+    radial-gradient(2px 2px at 81% 42%, rgba(200,220,255,.8), transparent),
+    radial-gradient(2px 2px at 84% 56%, rgba(255,220,100,.9), transparent),
+    radial-gradient(2px 2px at 88% 32%, rgba(255,180,100,.7), transparent),
+    radial-gradient(2px 2px at 92% 48%, rgba(255,220,100,.9), transparent),
+    radial-gradient(2px 2px at 96% 38%, rgba(200,220,255,.8), transparent);
+}
+.vf-scene--city .vfs__city-lights { display: block; }
+
+/* ── Trees (nature only) ────────────────────────────────────────────────────── */
+.vfs__trees-left, .vfs__trees-right {
+  position: absolute;
+  bottom: 18%;
+  height: 30%;
+  width: 14%;
+  background: #1a3a1a;
+  z-index: 6;
+  display: none;
+  transition: filter 0.2s ease;
+}
+.vf-scene--nature .vfs__trees-left  { display: block; left: 0; clip-path: polygon(45% 0%,0% 50%,18% 48%,2% 68%,22% 64%,6% 100%,94% 100%,78% 64%,98% 68%,82% 48%,100% 50%); }
+.vf-scene--nature .vfs__trees-right { display: block; right: 0; clip-path: polygon(55% 0%,0% 50%,18% 48%,2% 68%,22% 64%,6% 100%,94% 100%,78% 64%,98% 68%,82% 48%,100% 50%); }
+
+/* ── Road (city only) ───────────────────────────────────────────────────────── */
+.vfs__road {
+  position: absolute;
+  bottom: 0; left: 0; right: 0;
+  height: 22%;
+  z-index: 6;
+  display: none;
+}
+.vf-scene--city .vfs__road { display: block; }
+.vfs__road::before {
+  content: '';
+  position: absolute;
+  top: 30%; left: 0; right: 0;
+  height: 2px;
+  background: rgba(255,240,0,.2);
+}
+.vfs__road::after {
+  content: '';
+  position: absolute;
+  top: 30%; left: 8%; right: 8%;
+  height: 2px;
+  background: repeating-linear-gradient(
+    90deg, rgba(255,255,255,.45) 0px, rgba(255,255,255,.45) 18px, transparent 18px, transparent 36px
+  );
+}
+
+/* ── Sand strip (beach only) ────────────────────────────────────────────────── */
+.vfs__sand {
+  position: absolute;
+  bottom: 28%; left: 0; right: 0;
+  height: 5%;
+  background: linear-gradient(to bottom, #e8c870, #c8a848);
+  z-index: 6;
+  display: none;
+}
+.vf-scene--beach .vfs__sand { display: block; }
+
+/* ── Ground / Water ─────────────────────────────────────────────────────────── */
+.vfs__ground {
+  position: absolute;
+  bottom: 0; left: 0; right: 0;
+  z-index: 5;
+  transition: filter 0.2s ease;
+}
+.vf-scene--nature .vfs__ground { height: 20%; background: linear-gradient(to bottom, #4a7c3a, #2a4a1e); }
+.vf-scene--city   .vfs__ground { height: 21%; background: linear-gradient(to bottom, #12121e, #08080f); }
+.vf-scene--beach  .vfs__ground { height: 30%; background: linear-gradient(170deg, #2870c0 0%, #1858a8 100%); }
+
+/* Beach wave animation */
+.vf-scene--beach .vfs__ground::after {
+  content: '';
+  position: absolute;
+  top: 0; left: -50%; width: 200%; height: 10px;
+  background: rgba(255,255,255,.28);
+  border-radius: 50%;
+  animation: beach-wave 3.2s ease-in-out infinite;
+}
+@keyframes beach-wave {
+  0%,100% { transform: translateX(-14%) scaleY(1); }
+  50%      { transform: translateX(14%) scaleY(1.6); opacity: .6; }
+}
+
+/* ── Subject ────────────────────────────────────────────────────────────────── */
+.vfs__subject {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 8;
+  pointer-events: none;
+  font-size: clamp(2rem, 4.5vh, 5rem);
+  line-height: 1;
+  filter: drop-shadow(0 4px 12px rgba(0,0,0,.6));
+  transition: filter 0.2s ease;
+}
+.vf-scene--nature .vfs__subject { bottom: 18%; animation: vfs-breathe 5s ease-in-out infinite; }
+.vf-scene--beach  .vfs__subject { bottom: 26%; animation: vfs-bob    4s ease-in-out infinite; }
+.vf-scene--city   .vfs__subject {
+  bottom: 13%;
+  font-size: clamp(1.4rem, 3vh, 3.5rem);
+  animation: vfs-car-drive 7s linear infinite;
+  transform: none;
+  left: -10%;
+}
+
+@keyframes vfs-breathe   { 0%,100% { transform: translateX(-50%) scaleY(1); } 50% { transform: translateX(-50%) scaleY(1.015) scaleX(.99); } }
+@keyframes vfs-bob       { 0%,100% { transform: translateX(-50%) translateY(0); } 50% { transform: translateX(-50%) translateY(-6px); } }
+@keyframes vfs-car-drive { 0% { left: -10%; } 100% { left: 108%; } }
+
+/* ── Motion subject ─────────────────────────────────────────────────────────── */
+.vfs__motion {
+  position: absolute;
+  z-index: 7;
+  pointer-events: none;
+  font-size: clamp(.9rem, 2.2vh, 2.5rem);
+  line-height: 1;
+  filter: drop-shadow(0 2px 4px rgba(0,0,0,.5));
+  transition: filter 0.2s ease;
+}
+.vf-scene--nature .vfs__motion { top: 17%; animation: vfs-bird-lr 13s linear infinite; }
+.vf-scene--city   .vfs__motion { top: 7%;  font-size: clamp(.7rem,1.6vh,1.8rem); animation: vfs-plane 22s linear infinite -8s; }
+.vf-scene--beach  .vfs__motion { top: 14%; animation: vfs-bird-rl 18s linear infinite; }
+
+@keyframes vfs-bird-lr { 0% { left: -8%;  transform: scaleX(-1); } 100% { left: 108%; transform: scaleX(-1); } }
+@keyframes vfs-bird-rl { 0% { left: 108%; transform: scaleX(1);  } 100% { left: -8%;  transform: scaleX(1);  } }
+@keyframes vfs-plane   { 0% { left: -8%;  } 100% { left: 108%; } }
+
+/* ── Butterfly (nature only) ────────────────────────────────────────────────── */
+.vfs__butterfly {
+  position: absolute;
+  bottom: 27%; left: 37%;
+  font-size: clamp(.8rem, 1.8vh, 1.8rem);
+  z-index: 9; pointer-events: none;
+  animation: vfs-flutter 4s ease-in-out infinite;
+  display: none;
+}
+.vf-scene--nature .vfs__butterfly { display: block; }
+@keyframes vfs-flutter {
+  0%   { transform: translate(0,0); }
+  20%  { transform: translate(8px,-10px); }
+  45%  { transform: translate(-6px,-7px); }
+  65%  { transform: translate(4px,-16px); }
+  80%  { transform: translate(-4px,-4px); }
+  100% { transform: translate(0,0); }
+}
+
+/* ── Foreground decoration ──────────────────────────────────────────────────── */
+.vfs__foreground {
+  position: absolute;
+  left: 50%; transform: translateX(-50%);
+  z-index: 10; pointer-events: none;
+  display: flex; gap: 6px;
+  font-size: clamp(.7rem, 1.5vh, 1.5rem);
+  filter: drop-shadow(0 2px 6px rgba(0,0,0,.4));
+  white-space: nowrap;
+  transition: filter 0.2s ease;
+}
+.vf-scene--nature .vfs__foreground { bottom: 17%; }
+.vf-scene--beach  .vfs__foreground { bottom: 27%; }
+.vf-scene--city   .vfs__foreground { display: none; }
+
+/* ── Neon sign (city only) ──────────────────────────────────────────────────── */
+.vfs__neon {
+  position: absolute;
+  top: 28%; left: 38%;
+  font-size: clamp(.55rem, 1.1vh, 1rem);
+  z-index: 8; pointer-events: none;
+  color: #ff69b4;
+  text-shadow: 0 0 6px #ff69b4, 0 0 14px #ff4488;
+  animation: neon-pulse 2.4s ease-in-out infinite;
+  display: none;
+}
+.vf-scene--city .vfs__neon { display: block; }
+@keyframes neon-pulse { 0%,100% { opacity: 1; } 50% { opacity: .65; } }
+
+/* ════════════════════════════════════════════════════════════════════════════
+   CAMERA VIEWFINDER UI OVERLAY
+   ════════════════════════════════════════════════════════════════════════════ */
+.vf-ui {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 20;
+}
+
+/* Corner brackets */
+.vf-ui__brackets {
+  position: absolute;
+  inset: 10%;
+}
+.vf-ui__bracket {
+  position: absolute;
+  width: 14px; height: 14px;
+  border-style: solid;
+  border-color: rgba(255,255,255,.78);
+}
+.vf-ui__bracket--tl { top: 0; left: 0;   border-width: 2px 0 0 2px; }
+.vf-ui__bracket--tr { top: 0; right: 0;  border-width: 2px 2px 0 0; }
+.vf-ui__bracket--bl { bottom: 0; left: 0;  border-width: 0 0 2px 2px; }
+.vf-ui__bracket--br { bottom: 0; right: 0; border-width: 0 2px 2px 0; }
+
+/* LIVE badge */
+.vf-ui__live {
+  position: absolute;
+  top: 7px; right: 9px;
+  font-size: clamp(.52rem, .85vh, .7rem);
+  font-weight: 700;
+  letter-spacing: .08em;
+  color: #ff4444;
+  background: rgba(0,0,0,.55);
+  padding: 2px 7px;
+  border-radius: 999px;
+  animation: live-blink 2s ease-in-out infinite;
+}
+@keyframes live-blink { 0%,100% { opacity: 1; } 50% { opacity: .45; } }
+
+/* Rule-of-thirds grid lines */
+.vf-ui__grid {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(255,255,255,.055) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,.055) 1px, transparent 1px);
+  background-size: 33.33% 33.33%;
+}
+
+/* HUD – settings readout at bottom */
+.vf-ui__hud {
+  position: absolute;
+  bottom: 0; left: 0; right: 0;
+  display: flex;
+  justify-content: space-around;
+  padding: 4px 6px;
+  background: linear-gradient(to top, rgba(0,0,0,.72), transparent);
+  font-size: clamp(.5rem, .85vh, .7rem);
+  font-weight: 700;
+  letter-spacing: .04em;
+  color: rgba(255,255,255,.9);
+  font-family: 'Courier New', monospace;
+}
+.vf-ui__hud-exp {
+  transition: color .25s;
+}
+
+/* Exposure meter */
+.vf-ui__exp-track {
+  position: absolute;
+  top: 7px; left: 50%; transform: translateX(-50%);
+  width: 38%; height: 4px;
+  background: rgba(255,255,255,.12);
+  border-radius: 2px;
+}
+.vf-ui__exp-zero {
+  position: absolute;
+  top: -4px; left: 50%; transform: translateX(-50%);
+  width: 1px; height: 12px;
+  background: rgba(255,255,255,.35);
+}
+.vf-ui__exp-line {
+  position: absolute;
+  top: -3px; left: 50%; transform: translateX(-50%);
+  width: 3px; height: 10px;
+  background: #4ade80;
+  border-radius: 1px;
+  transition: left .28s ease, background .28s;
+}
+
+/* Focus rectangle */
+.vf-ui__focus-rect {
+  position: absolute;
+  border: 1.5px solid rgba(255,255,255,.82);
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px rgba(0,0,0,.3);
+  transition: top .3s ease, left .3s ease, width .3s ease, height .3s ease;
+  opacity: .85;
+}
+
+/* ── ISO noise overlay ──────────────────────────────────────────────────────── */
+.vf-wrap--noisy-1::after,
+.vf-wrap--noisy-2::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 18;
+}
+.vf-wrap--noisy-1::after {
+  background-image: repeating-conic-gradient(rgba(180,180,180,.10) 0deg 10deg, transparent 10deg 30deg);
+  mix-blend-mode: overlay;
+}
+.vf-wrap--noisy-2::after {
+  background-image: repeating-conic-gradient(rgba(200,200,200,.22) 0deg 8deg, transparent 8deg 20deg);
+  mix-blend-mode: overlay;
+}
+
+/* ── Slow-shutter streak overlay ────────────────────────────────────────────── */
+.vf-wrap--motion::before {
+  content: '';
+  position: absolute;
+  inset: 0; z-index: 17;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    90deg, transparent, transparent 4px,
+    rgba(255,255,255,.025) 4px, rgba(255,255,255,.025) 6px
+  );
+}
+
+/* ── Camera shake for very slow shutter ─────────────────────────────────────── */
+@keyframes cam-shake {
+  0%,100% { transform: translate(0,0) rotate(0deg); }
+  15%  { transform: translate(-1px, 1px) rotate(-.3deg); }
+  30%  { transform: translate(1px, -.5px) rotate(.2deg); }
+  45%  { transform: translate(-.5px, .5px) rotate(-.1deg); }
+  60%  { transform: translate(.5px, 1px) rotate(.3deg); }
+  75%  { transform: translate(-1px,-1px) rotate(-.2deg); }
+  90%  { transform: translate(1px, 0) rotate(.1deg); }
+}
+.vf-wrap--shake .vf-scene {
+  animation: cam-shake .8s ease-in-out infinite;
+}
+
+/* ── Shutter flash ──────────────────────────────────────────────────────────── */
+@keyframes shutter-flash {
+  0%   { opacity: 0; }
+  8%   { opacity: .95; }
+  100% { opacity: 0; }
+}
+.vf-wrap--flash::after {
+  content: '';
+  position: absolute;
+  inset: 0; z-index: 30;
+  background: #fff;
+  pointer-events: none;
+  animation: shutter-flash .45s ease-out forwards;
+}
+
+/* ════════════════════════════════════════════════════════════════════════════
+   ZONE CONTROLS (below viewfinder)
+   ════════════════════════════════════════════════════════════════════════════ */
+.zone__controls {
+  flex-shrink: 0;
+  padding: 5px 10px 7px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border-top: 1px solid rgba(255,255,255,.06);
+}
+
+/* Zone header */
 .zone__header {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 12px 18px 8px;
+  gap: 8px;
   flex-shrink: 0;
 }
 .zone__num {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
+  width: 24px; height: 24px;
   border-radius: 50%;
-  font-size: 0.9rem;
-  font-weight: 800;
-  flex-shrink: 0;
-  color: #fff;
+  font-size: .75rem; font-weight: 800;
+  flex-shrink: 0; color: #fff;
 }
 .zone--1 .zone__num { background: var(--z1-accent); }
 .zone--2 .zone__num { background: var(--z2-accent); }
@@ -123,564 +644,262 @@ html, body {
 .zone--4 .zone__num { background: var(--z4-accent); }
 
 .zone__title {
-  font-size: clamp(0.85rem, 1.6vw, 1.15rem);
+  font-size: clamp(.72rem, 1.1vw, .88rem);
   font-weight: 700;
-  line-height: 1.2;
 }
 .zone--1 .zone__title { color: var(--z1-sel-fc); }
 .zone--2 .zone__title { color: var(--z2-sel-fc); }
 .zone--3 .zone__title { color: var(--z3-sel-fc); }
 .zone--4 .zone__title { color: var(--z4-sel-fc); }
 
-.zone__hint {
-  font-size: 0.68rem;
-  color: var(--text-muted);
-  margin-top: 1px;
+/* ── Scene selector ──────────────────────────────────────────────────────────── */
+.scene-selector {
+  display: flex;
+  gap: 4px;
+  flex-shrink: 0;
 }
-
-/* ── Zone content (scrollable settings area) ────────────────────────────────── */
-.zone__content {
+.scene-btn {
   flex: 1;
-  overflow-y: auto;
-  overflow-x: hidden;
-  padding: 4px 14px 10px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  scrollbar-width: thin;
-  scrollbar-color: rgba(255,255,255,0.12) transparent;
+  padding: 4px 3px;
+  border: 1.5px solid rgba(255,255,255,.12);
+  border-radius: var(--radius-sm);
+  background: rgba(255,255,255,.04);
+  color: var(--text-muted);
+  font-size: clamp(.58rem, .95vw, .72rem);
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background .1s, border-color .1s;
+  text-align: center;
+  white-space: nowrap;
+  -webkit-tap-highlight-color: transparent;
 }
-.zone__content::-webkit-scrollbar       { width: 3px; }
-.zone__content::-webkit-scrollbar-track { background: transparent; }
-.zone__content::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.12); border-radius: 3px; }
+.scene-btn:active { transform: scale(.95); }
+.zone--1 .scene-btn--active { background: var(--z1-sel-bg); border-color: var(--z1-accent); color: var(--z1-sel-fc); }
+.zone--2 .scene-btn--active { background: var(--z2-sel-bg); border-color: var(--z2-accent); color: var(--z2-sel-fc); }
+.zone--3 .scene-btn--active { background: var(--z3-sel-bg); border-color: var(--z3-accent); color: var(--z3-sel-fc); }
+.zone--4 .scene-btn--active { background: var(--z4-sel-bg); border-color: var(--z4-accent); color: var(--z4-sel-fc); }
 
-/* ── Setting groups ─────────────────────────────────────────────────────────── */
-.setting-group {
+/* ── Settings rows ───────────────────────────────────────────────────────────── */
+.settings-rows {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 3px;
+  flex-shrink: 0;
 }
-.sg__label {
-  font-size: 0.64rem;
+.setting-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.sr__label {
+  flex-shrink: 0;
+  font-size: .56rem;
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.08em;
+  letter-spacing: .06em;
   color: var(--text-muted);
+  width: 26px;
+  text-align: right;
 }
-
-/* ── Chips ──────────────────────────────────────────────────────────────────── */
 .chips {
   display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
+  flex-wrap: nowrap;
+  gap: 3px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  flex: 1;
 }
+.chips::-webkit-scrollbar { display: none; }
 .chip {
+  flex-shrink: 0;
   display: inline-flex;
   align-items: center;
-  padding: 5px 11px;
+  padding: 3px 8px;
   border-radius: 999px;
-  font-size: clamp(0.65rem, 1.1vw, 0.82rem);
+  font-size: clamp(.58rem, .9vw, .72rem);
   font-weight: 500;
   cursor: pointer;
   border: 1.5px solid transparent;
   color: var(--text);
-  transition: background 0.1s, border-color 0.1s, transform 0.08s;
+  transition: background .1s, border-color .1s, transform .08s;
   touch-action: manipulation;
-  min-height: 32px;
+  min-height: 26px;
+  white-space: nowrap;
   -webkit-tap-highlight-color: transparent;
 }
-.chip:active { transform: scale(0.93); }
-
+.chip:active { transform: scale(.93); }
 .zone--1 .chip { background: var(--z1-chip); }
 .zone--2 .chip { background: var(--z2-chip); }
 .zone--3 .chip { background: var(--z3-chip); }
 .zone--4 .chip { background: var(--z4-chip); }
-
 .zone--1 .chip--selected { background: var(--z1-sel-bg); border-color: var(--z1-accent); color: var(--z1-sel-fc); font-weight: 700; }
 .zone--2 .chip--selected { background: var(--z2-sel-bg); border-color: var(--z2-accent); color: var(--z2-sel-fc); font-weight: 700; }
 .zone--3 .chip--selected { background: var(--z3-sel-bg); border-color: var(--z3-accent); color: var(--z3-sel-fc); font-weight: 700; }
 .zone--4 .chip--selected { background: var(--z4-sel-bg); border-color: var(--z4-accent); color: var(--z4-sel-fc); font-weight: 700; }
 
-/* ── Capture button ─────────────────────────────────────────────────────────── */
+/* ── Capture button ──────────────────────────────────────────────────────────── */
 .capture-btn {
-  width: calc(100% - 28px);
-  margin: 6px 14px 12px;
-  padding: 13px 16px;
+  width: 100%;
+  padding: 9px 16px;
   flex-shrink: 0;
-  font-size: clamp(0.9rem, 1.5vw, 1.05rem);
+  font-size: clamp(.8rem, 1.25vw, .95rem);
   font-weight: 700;
   border: none;
   border-radius: var(--radius-md);
   cursor: pointer;
-  transition: opacity 0.15s, transform 0.1s;
+  transition: opacity .15s, transform .1s;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
   color: #fff;
-  letter-spacing: 0.03em;
+  letter-spacing: .03em;
 }
-.capture-btn:active { transform: scale(0.97); opacity: 0.85; }
+.capture-btn:active { transform: scale(.97); opacity: .85; }
 .zone--1 .capture-btn { background: var(--z1-accent); }
 .zone--2 .capture-btn { background: var(--z2-accent); }
 .zone--3 .capture-btn { background: var(--z3-accent); }
 .zone--4 .capture-btn { background: var(--z4-accent); }
 
-/* ── Photo view ─────────────────────────────────────────────────────────────── */
+/* ════════════════════════════════════════════════════════════════════════════
+   PHOTO VIEW
+   ════════════════════════════════════════════════════════════════════════════ */
 .zone__view--photo {
-  padding: 10px 14px;
-  gap: 8px;
-  overflow-y: auto;
-  overflow-x: hidden;
-  scrollbar-width: thin;
-  scrollbar-color: rgba(255,255,255,0.12) transparent;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
 
-/* ── Photo frame (the "snapshot") ──────────────────────────────────────────── */
+/* Photo frame – the "frozen snapshot" */
 .photo-frame {
-  width: 100%;
-  aspect-ratio: 4 / 3;
-  border-radius: var(--radius-sm);
-  overflow: hidden;
+  flex: 1 1 0;
+  min-height: 0;
   position: relative;
-  flex-shrink: 0;
-  border: 2px solid rgba(255,255,255,0.12);
+  overflow: hidden;
   background: #000;
 }
 
-/* ── Mini-scene inside photo frame ─────────────────────────────────────────── */
-.mini-scene {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  overflow: hidden;
-  /* Sky-to-ground gradient matching main scene */
-  background: linear-gradient(
-    to bottom,
-    #0a1628 0%,
-    #1a3d78 32%,
-    #c95c2a 60%,
-    #e8a030 72%,
-    #3d6828 80%,
-    #2a4a1e 100%
-  );
-}
-
-.ms-mountains {
-  position: absolute;
-  bottom: 22%;
-  left: 0; right: 0;
-  height: 25%;
-  background: linear-gradient(to bottom, #1a2042, #0d1530);
-  clip-path: polygon(
-    0% 100%, 0% 75%, 8% 38%, 18% 82%, 28% 18%, 40% 72%,
-    50% 32%, 62% 78%, 73% 12%, 85% 62%, 93% 28%, 100% 52%, 100% 100%
-  );
-}
-
-.ms-trees-left {
-  position: absolute;
-  bottom: 20%;
-  left: 0;
-  width: 14%;
-  height: 28%;
-  background: #1c3d1c;
-  clip-path: polygon(
-    50% 0%, 0% 55%, 20% 52%, 5% 75%, 25% 70%, 10% 100%, 90% 100%,
-    75% 70%, 95% 75%, 80% 52%, 100% 55%
-  );
-}
-.ms-trees-right {
-  position: absolute;
-  bottom: 20%;
-  right: 0;
-  width: 14%;
-  height: 28%;
-  background: #1c3d1c;
-  clip-path: polygon(
-    50% 0%, 0% 55%, 20% 52%, 5% 75%, 25% 70%, 10% 100%, 90% 100%,
-    75% 70%, 95% 75%, 80% 52%, 100% 55%
-  );
-}
-
-.ms-ground {
-  position: absolute;
-  bottom: 0; left: 0; right: 0;
-  height: 22%;
-  background: linear-gradient(to bottom, #4a7c3a, #2a4a1e);
-}
-
-.ms-deer {
-  position: absolute;
-  bottom: 20%;
-  left: 50%;
-  transform: translateX(-50%);
-  font-size: clamp(1rem, 3vw, 1.8rem);
-  line-height: 1;
-  pointer-events: none;
-}
-
-.ms-bird {
-  position: absolute;
-  top: 20%;
-  left: 65%;
-  font-size: clamp(0.6rem, 1.5vw, 1rem);
-  line-height: 1;
-  pointer-events: none;
-}
-
-.ms-flowers {
-  position: absolute;
-  bottom: 21%;
-  left: 50%;
-  transform: translateX(-50%);
-  font-size: 0.7rem;
-  pointer-events: none;
-  white-space: nowrap;
-}
-
-/* Noise overlays for high-ISO photos */
-.mini-scene--noisy-1::after,
-.mini-scene--noisy-2::after {
-  content: '';
+/* The captured scene – identical HTML to live scene but animations paused */
+.photo-scene {
   position: absolute;
   inset: 0;
-  pointer-events: none;
-  z-index: 10;
+  overflow: hidden;
 }
-.mini-scene--noisy-1::after {
-  background-image: repeating-conic-gradient(
-    rgba(180,180,180,0.12) 0° 10deg,
-    transparent 10deg 30deg
-  );
-  mix-blend-mode: overlay;
-}
-.mini-scene--noisy-2::after {
-  background-image: repeating-conic-gradient(
-    rgba(200,200,200,0.25) 0° 8deg,
-    transparent 8deg 20deg
-  );
-  mix-blend-mode: overlay;
+.photo-scene * {
+  animation-play-state: paused !important;
 }
 
-/* Motion-blur class for the photo frame */
+/* Noise overlays reused for photo */
+.photo-scene--noisy-1::after { content: ''; position: absolute; inset: 0; z-index: 10; background-image: repeating-conic-gradient(rgba(180,180,180,.10) 0deg 10deg, transparent 10deg 30deg); mix-blend-mode: overlay; pointer-events: none; }
+.photo-scene--noisy-2::after { content: ''; position: absolute; inset: 0; z-index: 10; background-image: repeating-conic-gradient(rgba(200,200,200,.22) 0deg 8deg, transparent 8deg 20deg); mix-blend-mode: overlay; pointer-events: none; }
+
+/* Motion streak on photo */
 .photo-frame--motion::before {
   content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 9;
+  position: absolute; inset: 0; z-index: 9;
   pointer-events: none;
-  /* horizontal streak overlay */
-  background: repeating-linear-gradient(
-    90deg,
-    transparent,
-    transparent 4px,
-    rgba(255,255,255,0.03) 4px,
-    rgba(255,255,255,0.03) 6px
-  );
+  background: repeating-linear-gradient(90deg, transparent, transparent 4px, rgba(255,255,255,.03) 4px, rgba(255,255,255,.03) 6px);
 }
 
-/* ── Photo evaluation ───────────────────────────────────────────────────────── */
-.photo-eval { flex-shrink: 0; }
-
-.photo-rating {
-  font-size: clamp(0.8rem, 1.4vw, 1rem);
-  font-weight: 700;
-  padding: 7px 10px;
-  border-radius: var(--radius-sm);
-  text-align: center;
-  margin-bottom: 6px;
+/* Vignette overlay */
+.photo-frame::after {
+  content: '';
+  position: absolute; inset: 0; z-index: 11;
+  background: radial-gradient(ellipse at center, transparent 50%, rgba(0,0,0,.45) 100%);
+  pointer-events: none;
 }
-.rating--great { background: rgba(34, 197, 94, 0.18); color: #86efac; border: 1px solid rgba(34,197,94,0.35); }
-.rating--ok    { background: rgba(234, 179, 8, 0.18);  color: #fde68a; border: 1px solid rgba(234,179,8,0.35); }
-.rating--poor  { background: rgba(239, 68, 68, 0.18);  color: #fca5a5; border: 1px solid rgba(239,68,68,0.35); }
 
-.eval-items {
+/* Settings watermark on photo */
+.photo-watermark {
+  position: absolute;
+  bottom: 6px; right: 8px;
+  font-size: .5rem;
+  font-family: 'Courier New', monospace;
+  font-weight: 600;
+  color: rgba(255,255,255,.5);
+  z-index: 15;
+  pointer-events: none;
+}
+
+/* ── Photo evaluation panel ──────────────────────────────────────────────────── */
+.photo-controls {
+  flex-shrink: 0;
+  padding: 5px 10px 7px;
   display: flex;
   flex-direction: column;
   gap: 4px;
+  overflow-y: auto;
+  max-height: 45%;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255,255,255,.12) transparent;
 }
+.photo-controls::-webkit-scrollbar       { width: 3px; }
+.photo-controls::-webkit-scrollbar-track { background: transparent; }
+.photo-controls::-webkit-scrollbar-thumb { background: rgba(255,255,255,.12); border-radius: 3px; }
+
+.photo-rating {
+  font-size: clamp(.75rem, 1.15vw, .92rem);
+  font-weight: 700;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  text-align: center;
+  flex-shrink: 0;
+}
+.rating--great { background: rgba(34,197,94,.18); color: #86efac; border: 1px solid rgba(34,197,94,.35); }
+.rating--ok    { background: rgba(234,179,8,.18);  color: #fde68a; border: 1px solid rgba(234,179,8,.35); }
+.rating--poor  { background: rgba(239,68,68,.18);  color: #fca5a5; border: 1px solid rgba(239,68,68,.35); }
+
+.eval-items { display: flex; flex-direction: column; gap: 3px; flex-shrink: 0; }
 .eval-item {
   display: flex;
   align-items: flex-start;
-  gap: 6px;
-  font-size: clamp(0.62rem, 1.1vw, 0.78rem);
-  padding: 4px 8px;
-  border-radius: 6px;
+  gap: 5px;
+  font-size: clamp(.58rem, .9vw, .72rem);
+  padding: 3px 7px;
+  border-radius: 5px;
   line-height: 1.4;
 }
-.eval-item--good  { background: rgba(34, 197, 94, 0.10); color: #86efac; }
-.eval-item--warn  { background: rgba(234, 179, 8, 0.10);  color: #fde68a; }
-.eval-item--bad   { background: rgba(239, 68, 68, 0.10);  color: #fca5a5; }
-
+.eval-item--good { background: rgba(34,197,94,.10);  color: #86efac; }
+.eval-item--warn { background: rgba(234,179,8,.10);   color: #fde68a; }
+.eval-item--bad  { background: rgba(239,68,68,.10);   color: #fca5a5; }
 .eval-icon { flex-shrink: 0; }
 .eval-text { flex: 1; }
 
-/* ── Retake button ──────────────────────────────────────────────────────────── */
+/* ── Retake button ───────────────────────────────────────────────────────────── */
 .retake-btn {
   width: 100%;
-  margin-top: 2px;
-  padding: 11px 14px;
+  padding: 9px 14px;
   flex-shrink: 0;
-  font-size: clamp(0.8rem, 1.3vw, 0.95rem);
+  font-size: clamp(.75rem, 1.15vw, .9rem);
   font-weight: 700;
-  border: none;
+  border: 1px solid rgba(255,255,255,.18);
   border-radius: var(--radius-md);
   cursor: pointer;
-  transition: opacity 0.15s, transform 0.1s;
+  transition: opacity .15s, transform .1s;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
   color: #fff;
-  background: rgba(255,255,255,0.12);
-  border: 1px solid rgba(255,255,255,0.18);
+  background: rgba(255,255,255,.12);
 }
-.retake-btn:active { transform: scale(0.97); opacity: 0.85; }
+.retake-btn:active { transform: scale(.97); opacity: .85; }
 
-/* ── Scene wrapper ──────────────────────────────────────────────────────────── */
-.scene-wrap {
-  grid-area: scene;
-  position: relative;
-  overflow: hidden;
-  background: #080814;
-}
-
-/* ── Main animated scene ────────────────────────────────────────────────────── */
-.scene {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  /* Sky-to-ground golden-hour gradient */
-  background: linear-gradient(
-    to bottom,
-    #0a1628 0%,
-    #1a3d78 32%,
-    #c95c2a 60%,
-    #e8a030 72%,
-    #3d6828 80%,
-    #2a4a1e 100%
-  );
-}
-
-/* Sun glow */
-.scene__sun {
-  position: absolute;
-  bottom: 26%;
-  left: 56%;
-  width: clamp(60px, 8%, 130px);
-  aspect-ratio: 1;
-  background: radial-gradient(circle, #ffe0a0 0%, #ff8c00 55%, transparent 80%);
-  border-radius: 50%;
-  filter: blur(12px);
-  opacity: 0.85;
-  z-index: 1;
-}
-
-/* Clouds */
-.scene__cloud {
-  position: absolute;
-  border-radius: 100px;
-  background: rgba(255, 245, 220, 0.55);
-  filter: blur(3px);
-  z-index: 2;
-}
-.scene__cloud--1 {
-  width: clamp(100px, 14%, 240px);
-  height: clamp(28px, 3.5%, 55px);
-  top: 12%;
-  animation: cloud-drift-1 50s linear infinite;
-}
-.scene__cloud--2 {
-  width: clamp(70px, 10%, 170px);
-  height: clamp(20px, 2.5%, 42px);
-  top: 20%;
-  animation: cloud-drift-2 75s linear infinite -30s;
-}
-@keyframes cloud-drift-1 {
-  from { left: -18%; }
-  to   { left: 115%; }
-}
-@keyframes cloud-drift-2 {
-  from { left: -12%; }
-  to   { left: 115%; }
-}
-
-/* Mountains */
-.scene__mountains {
-  position: absolute;
-  bottom: 18%;
-  left: 0; right: 0;
-  height: 26%;
-  background: linear-gradient(to bottom, #1e2550, #0e1530);
-  clip-path: polygon(
-    0% 100%, 0% 72%, 7% 40%, 16% 82%, 27% 18%, 38% 74%,
-    50% 34%, 61% 78%, 72% 12%, 83% 65%, 92% 28%, 100% 55%, 100% 100%
-  );
-  z-index: 3;
-}
-
-/* Side trees */
-.scene__trees-left,
-.scene__trees-right {
-  position: absolute;
-  bottom: 18%;
-  height: 30%;
-  width: 13%;
-  background: #1a3a1a;
-  z-index: 4;
-}
-.scene__trees-left {
-  left: 0;
-  clip-path: polygon(
-    45% 0%, 0% 50%, 18% 48%, 2% 68%, 22% 64%, 6% 100%, 94% 100%, 78% 64%, 98% 68%, 82% 48%, 100% 50%
-  );
-}
-.scene__trees-right {
-  right: 0;
-  clip-path: polygon(
-    55% 0%, 0% 50%, 18% 48%, 2% 68%, 22% 64%, 6% 100%, 94% 100%, 78% 64%, 98% 68%, 82% 48%, 100% 50%
-  );
-}
-
-/* Ground */
-.scene__ground {
-  position: absolute;
-  bottom: 0; left: 0; right: 0;
-  height: 20%;
-  background: linear-gradient(to bottom, #4a7c3a, #2a4a1e);
-  z-index: 5;
-}
-
-/* Deer */
-.scene__deer {
-  position: absolute;
-  bottom: 18%;
-  left: 50%;
-  transform: translateX(-50%);
-  font-size: clamp(3.5rem, 7vw, 8rem);
-  line-height: 1;
-  z-index: 7;
-  pointer-events: none;
-  animation: deer-breathe 5s ease-in-out infinite;
-  filter: drop-shadow(0 4px 12px rgba(0,0,0,0.6));
-}
-@keyframes deer-breathe {
-  0%, 100% { transform: translateX(-50%) scaleY(1) scaleX(1); }
-  50%       { transform: translateX(-50%) scaleY(1.015) scaleX(0.99); }
-}
-
-/* Birds */
-.scene__bird {
-  position: absolute;
-  line-height: 1;
-  z-index: 6;
-  pointer-events: none;
-  filter: drop-shadow(0 2px 4px rgba(0,0,0,0.5));
-}
-.scene__bird--1 {
-  top: 16%;
-  font-size: clamp(1.6rem, 3.5vw, 4rem);
-  animation: bird-fly-lr 14s linear infinite;
-}
-.scene__bird--2 {
-  top: 24%;
-  font-size: clamp(1rem, 2vw, 2.5rem);
-  animation: bird-fly-rl 22s linear infinite -8s;
-}
-@keyframes bird-fly-lr {
-  0%   { left: -8%; transform: scaleX(-1); }
-  100% { left: 108%; transform: scaleX(-1); }
-}
-@keyframes bird-fly-rl {
-  0%   { left: 108%; transform: scaleX(1); }
-  100% { left: -8%;  transform: scaleX(1); }
-}
-
-/* Butterfly */
-.scene__butterfly {
-  position: absolute;
-  bottom: 26%;
-  left: 38%;
-  font-size: clamp(1rem, 2vw, 2rem);
-  z-index: 8;
-  pointer-events: none;
-  animation: butterfly 4s ease-in-out infinite;
-}
-@keyframes butterfly {
-  0%   { transform: translate(0,   0);    }
-  20%  { transform: translate(8px, -12px);}
-  45%  { transform: translate(-6px,-8px); }
-  65%  { transform: translate(4px, -18px);}
-  80%  { transform: translate(-4px,-5px); }
-  100% { transform: translate(0,   0);    }
-}
-
-/* Foreground flowers */
-.scene__flowers {
-  position: absolute;
-  bottom: 18%;
-  left: 50%;
-  transform: translateX(-50%);
-  display: flex;
-  gap: clamp(8px, 1.5vw, 18px);
-  font-size: clamp(1rem, 2vw, 2.2rem);
-  z-index: 9;
-  pointer-events: none;
-  filter: drop-shadow(0 2px 6px rgba(0,0,0,0.4));
-}
-
-/* LIVE badge */
-.scene__live-badge {
-  position: absolute;
-  top: 12px;
-  right: 14px;
-  font-size: 0.7rem;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  color: #ff4444;
-  background: rgba(0,0,0,0.55);
-  padding: 3px 10px;
-  border-radius: 999px;
-  z-index: 20;
-  animation: live-blink 2s ease-in-out infinite;
-}
-@keyframes live-blink {
-  0%, 100% { opacity: 1; }
-  50%       { opacity: 0.55; }
-}
-
-/* Focus ring overlay on main scene */
-.scene__focus-ring {
-  position: absolute;
-  border: 2px solid rgba(255,255,255,0.55);
-  border-radius: 6px;
-  z-index: 15;
-  pointer-events: none;
-  transition: all 0.4s ease;
-  opacity: 0;
-}
-.scene__focus-ring--active { opacity: 1; }
-
-/* ── Back button ────────────────────────────────────────────────────────────── */
+/* ── Back button ─────────────────────────────────────────────────────────────── */
 .back-btn {
   position: fixed;
-  bottom: 16px;
-  left: 16px;
+  bottom: 16px; left: 16px;
   display: inline-flex;
   align-items: center;
   gap: 6px;
   padding: 10px 20px;
-  background: rgba(255,255,255,0.07);
-  border: 1px solid rgba(255,255,255,0.15);
+  background: rgba(255,255,255,.07);
+  border: 1px solid rgba(255,255,255,.15);
   border-radius: 999px;
-  font-size: 0.82rem;
-  font-weight: 600;
+  font-size: .82rem; font-weight: 600;
   color: var(--text-muted);
   text-decoration: none;
   cursor: pointer;
   z-index: 50;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
-  transition: background 0.15s, color 0.15s;
+  transition: background .15s, color .15s;
 }
-.back-btn:active {
-  background: rgba(255,255,255,0.14);
-  color: var(--text);
-}
+.back-btn:active { background: rgba(255,255,255,.14); color: var(--text); }
