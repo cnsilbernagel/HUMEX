@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>Magazine von Studierenden – TAURUS</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <!--
+    LAYOUT: 2-row × 3-column CSS-grid (same as Foto-Labor)
+    ┌──────────┬──────────────────────────┬──────────┐
+    │  Zone 4  │                          │  Zone 3  │  ← rotated 180°
+    │ (180°)   │   MAGAZIN-ARCHIV         │  (180°)  │
+    ├──────────┤   (shared centre column) ├──────────┤
+    │  Zone 2  │                          │  Zone 1  │  ← normal
+    │   (0°)   │                          │   (0°)   │
+    └──────────┴──────────────────────────┴──────────┘
+    Each zone holds an independent magazine reader.
+    Zones 3 & 4 are CSS-rotated 180° for players at the top.
+  -->
+
+  <div class="mr-layout">
+
+    <!-- Zone 4 · top-left · 180° -->
+    <section class="zone zone--4" id="zone-4"></section>
+
+    <!-- Centre: Magazine archive display -->
+    <div class="archive-scene" id="archiveScene">
+      <div class="archive-brand">
+        <div class="archive-icon" aria-hidden="true">📚</div>
+        <h1 class="archive-title">Get it Magazin</h1>
+        <p class="archive-sub">Archiv des Studiengangs</p>
+      </div>
+      <div class="bookshelf" id="bookshelf">
+        <!-- Books rendered by script -->
+      </div>
+      <p class="archive-hint" id="archiveHint">Magazine werden geladen …</p>
+    </div>
+
+    <!-- Zone 3 · top-right · 180° -->
+    <section class="zone zone--3" id="zone-3"></section>
+
+    <!-- Zone 2 · bottom-left · 0° -->
+    <section class="zone zone--2" id="zone-2"></section>
+
+    <!-- Zone 1 · bottom-right · 0° -->
+    <section class="zone zone--1" id="zone-1"></section>
+
+  </div><!-- .mr-layout -->
+
+  <!-- Back button -->
+  <a href="../../" class="back-btn" aria-label="Zurück zum Menü">← Menü</a>
+
+  <!-- PDF.js (CDN – needs internet; see magazines/README.md for offline setup) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>

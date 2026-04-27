@@ -1,0 +1,507 @@
+/* ── Reset ─────────────────────────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+/* ── Variables ──────────────────────────────────────────────────────────────── */
+:root {
+  /* Zone 1 – blue */
+  --z1-bg:     #060e22;
+  --z1-border: rgba(59, 130, 246, 0.30);
+  --z1-accent: #3b82f6;
+  --z1-chip:   rgba(59, 130, 246, 0.12);
+  --z1-sel-bg: rgba(59, 130, 246, 0.22);
+  --z1-sel-fc: #93c5fd;
+
+  /* Zone 2 – violet */
+  --z2-bg:     #0d0820;
+  --z2-border: rgba(139, 92, 246, 0.30);
+  --z2-accent: #8b5cf6;
+  --z2-chip:   rgba(139, 92, 246, 0.10);
+  --z2-sel-bg: rgba(139, 92, 246, 0.22);
+  --z2-sel-fc: #c4b5fd;
+
+  /* Zone 3 – teal */
+  --z3-bg:     #021412;
+  --z3-border: rgba(20, 184, 166, 0.30);
+  --z3-accent: #14b8a6;
+  --z3-chip:   rgba(20, 184, 166, 0.10);
+  --z3-sel-bg: rgba(20, 184, 166, 0.22);
+  --z3-sel-fc: #5eead4;
+
+  /* Zone 4 – amber */
+  --z4-bg:     #1a0e02;
+  --z4-border: rgba(245, 158, 11, 0.30);
+  --z4-accent: #f59e0b;
+  --z4-chip:   rgba(245, 158, 11, 0.10);
+  --z4-sel-bg: rgba(245, 158, 11, 0.22);
+  --z4-sel-fc: #fcd34d;
+
+  --text:       #eeeeff;
+  --text-muted: #7777aa;
+  --font:       'Segoe UI', system-ui, sans-serif;
+  --radius-sm:  8px;
+  --radius-md:  14px;
+  --radius-lg:  20px;
+}
+
+/* ── Base ───────────────────────────────────────────────────────────────────── */
+html, body {
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  font-family: var(--font);
+  background: #080812;
+  color: var(--text);
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* ── Main grid ──────────────────────────────────────────────────────────────── */
+.mr-layout {
+  display: grid;
+  width: 100vw;
+  height: 100vh;
+  grid-template-columns: clamp(230px, 22vw, 370px) 1fr clamp(230px, 22vw, 370px);
+  grid-template-rows: 1fr 1fr;
+  grid-template-areas:
+    "zone4  scene  zone3"
+    "zone2  scene  zone1";
+  gap: 3px;
+  background: #050508;
+}
+
+/* ── Zone placement ─────────────────────────────────────────────────────────── */
+.zone--1 { grid-area: zone1; }
+.zone--2 { grid-area: zone2; }
+.zone--3 { grid-area: zone3; transform: rotate(180deg); }
+.zone--4 { grid-area: zone4; transform: rotate(180deg); }
+
+/* ── Zone base ──────────────────────────────────────────────────────────────── */
+.zone {
+  position: relative;
+  overflow: hidden;
+}
+.zone--1 { background: var(--z1-bg); border-top:    1px solid var(--z1-border); border-left:  1px solid var(--z1-border); }
+.zone--2 { background: var(--z2-bg); border-top:    1px solid var(--z2-border); border-right: 1px solid var(--z2-border); }
+.zone--3 { background: var(--z3-bg); border-bottom: 1px solid var(--z3-border); border-left:  1px solid var(--z3-border); }
+.zone--4 { background: var(--z4-bg); border-bottom: 1px solid var(--z4-border); border-right: 1px solid var(--z4-border); }
+
+/* ── Zone views ─────────────────────────────────────────────────────────────── */
+.zone__view {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+}
+.zone__view--hidden { display: none; }
+
+/* ── Zone header ────────────────────────────────────────────────────────────── */
+.zone__header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px 8px;
+  flex-shrink: 0;
+  border-bottom: 1px solid rgba(255,255,255,0.06);
+}
+.zone__num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  font-size: 0.88rem;
+  font-weight: 800;
+  flex-shrink: 0;
+  color: #fff;
+}
+.zone--1 .zone__num { background: var(--z1-accent); }
+.zone--2 .zone__num { background: var(--z2-accent); }
+.zone--3 .zone__num { background: var(--z3-accent); }
+.zone--4 .zone__num { background: var(--z4-accent); }
+
+.zone__title-wrap { flex: 1; min-width: 0; }
+.zone__title {
+  font-size: clamp(0.8rem, 1.5vw, 1.05rem);
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.zone--1 .zone__title { color: var(--z1-sel-fc); }
+.zone--2 .zone__title { color: var(--z2-sel-fc); }
+.zone--3 .zone__title { color: var(--z3-sel-fc); }
+.zone--4 .zone__title { color: var(--z4-sel-fc); }
+
+.zone__hint {
+  font-size: 0.65rem;
+  color: var(--text-muted);
+  margin-top: 1px;
+}
+
+/* ── ── LIBRARY VIEW ── ──────────────────────────────────────────────────────── */
+
+.zone__library-body {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 10px 10px 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255,255,255,0.12) transparent;
+}
+.zone__library-body::-webkit-scrollbar       { width: 3px; }
+.zone__library-body::-webkit-scrollbar-track { background: transparent; }
+.zone__library-body::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.12); border-radius: 3px; }
+
+/* Magazine card in library */
+.mag-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  border: 1.5px solid transparent;
+  cursor: pointer;
+  transition: background 0.1s, border-color 0.1s, transform 0.08s;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  min-height: 56px;
+  flex-shrink: 0;
+}
+.mag-card:active { transform: scale(0.97); }
+
+.zone--1 .mag-card { background: var(--z1-chip); }
+.zone--2 .mag-card { background: var(--z2-chip); }
+.zone--3 .mag-card { background: var(--z3-chip); }
+.zone--4 .mag-card { background: var(--z4-chip); }
+
+.zone--1 .mag-card:hover { border-color: var(--z1-accent); background: var(--z1-sel-bg); }
+.zone--2 .mag-card:hover { border-color: var(--z2-accent); background: var(--z2-sel-bg); }
+.zone--3 .mag-card:hover { border-color: var(--z3-accent); background: var(--z3-sel-bg); }
+.zone--4 .mag-card:hover { border-color: var(--z4-accent); background: var(--z4-sel-bg); }
+
+.mag-card__spine {
+  width: 10px;
+  flex-shrink: 0;
+  align-self: stretch;
+  border-radius: 3px;
+}
+.zone--1 .mag-card__spine { background: var(--z1-accent); }
+.zone--2 .mag-card__spine { background: var(--z2-accent); }
+.zone--3 .mag-card__spine { background: var(--z3-accent); }
+.zone--4 .mag-card__spine { background: var(--z4-accent); }
+
+.mag-card__info { flex: 1; min-width: 0; }
+.mag-card__year {
+  font-size: clamp(1rem, 2.5vw, 1.4rem);
+  font-weight: 800;
+  line-height: 1;
+  margin-bottom: 3px;
+}
+.zone--1 .mag-card__year { color: var(--z1-sel-fc); }
+.zone--2 .mag-card__year { color: var(--z2-sel-fc); }
+.zone--3 .mag-card__year { color: var(--z3-sel-fc); }
+.zone--4 .mag-card__year { color: var(--z4-sel-fc); }
+
+.mag-card__title {
+  font-size: clamp(0.65rem, 1.2vw, 0.82rem);
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mag-card__arrow {
+  font-size: 1.1rem;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+/* Empty / error state */
+.library-empty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 16px;
+  text-align: center;
+}
+.library-empty__icon { font-size: 2rem; }
+.library-empty__text { font-size: 0.78rem; color: var(--text-muted); line-height: 1.5; }
+
+/* ── ── READER VIEW ── ───────────────────────────────────────────────────────── */
+
+.zone__reader-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px 6px;
+  flex-shrink: 0;
+  border-bottom: 1px solid rgba(255,255,255,0.06);
+}
+
+.reader-back-btn {
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: 1rem;
+  padding: 4px 6px;
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  flex-shrink: 0;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: color 0.15s, background 0.15s;
+}
+.reader-back-btn:active { color: var(--text); background: rgba(255,255,255,0.08); }
+
+.reader-mag-title {
+  flex: 1;
+  font-size: clamp(0.65rem, 1.1vw, 0.8rem);
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text-muted);
+}
+
+.reader-page-counter {
+  font-size: clamp(0.6rem, 1vw, 0.75rem);
+  color: var(--text-muted);
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Flip area ───────────────────────────────────────────────────────────────── */
+.flip-area {
+  flex: 1;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #0a0a10;
+  cursor: pointer;
+}
+
+/* Canvas wrapper – this element gets the 3-D flip animation */
+.flip-wrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  transform-origin: center center;
+}
+
+.flip-canvas {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.7);
+  border-radius: 2px;
+}
+
+/* Loading / error overlay inside flip-area */
+.flip-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: rgba(8,8,18,0.85);
+  z-index: 10;
+}
+.flip-overlay--hidden { display: none; }
+.flip-overlay__spinner {
+  width: 32px;
+  height: 32px;
+  border: 3px solid rgba(255,255,255,0.15);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+.flip-overlay__text {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  text-align: center;
+  padding: 0 12px;
+}
+
+/* Tap-hint arrows overlaid on flip area */
+.flip-tap-prev,
+.flip-tap-next {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: clamp(1.2rem, 3vw, 2rem);
+  color: rgba(255,255,255,0.18);
+  pointer-events: none;
+  z-index: 5;
+  transition: color 0.2s;
+}
+.flip-tap-prev { left: 8px; }
+.flip-tap-next { right: 8px; }
+.flip-area:active .flip-tap-prev,
+.flip-area:active .flip-tap-next { color: rgba(255,255,255,0.35); }
+
+/* ── Page-flip animations ────────────────────────────────────────────────────── */
+
+/* Next page: current rotates left-edge out, new page rotates in */
+.flip-wrapper--out-next {
+  animation: flip-out-next 0.28s ease-in forwards;
+}
+.flip-wrapper--in-next {
+  animation: flip-in-next 0.28s ease-out forwards;
+}
+
+/* Prev page: current rotates right-edge out, new page rotates in */
+.flip-wrapper--out-prev {
+  animation: flip-out-prev 0.28s ease-in forwards;
+}
+.flip-wrapper--in-prev {
+  animation: flip-in-prev 0.28s ease-out forwards;
+}
+
+@keyframes flip-out-next {
+  0%   { transform: perspective(900px) rotateY(0deg)   scaleX(1);    opacity: 1; }
+  100% { transform: perspective(900px) rotateY(-75deg) scaleX(0.05); opacity: 0.3; }
+}
+@keyframes flip-in-next {
+  0%   { transform: perspective(900px) rotateY(75deg)  scaleX(0.05); opacity: 0.3; }
+  100% { transform: perspective(900px) rotateY(0deg)   scaleX(1);    opacity: 1; }
+}
+@keyframes flip-out-prev {
+  0%   { transform: perspective(900px) rotateY(0deg)   scaleX(1);    opacity: 1; }
+  100% { transform: perspective(900px) rotateY(75deg)  scaleX(0.05); opacity: 0.3; }
+}
+@keyframes flip-in-prev {
+  0%   { transform: perspective(900px) rotateY(-75deg) scaleX(0.05); opacity: 0.3; }
+  100% { transform: perspective(900px) rotateY(0deg)   scaleX(1);    opacity: 1; }
+}
+
+/* ── ── CENTRE ARCHIVE SCENE ── ──────────────────────────────────────────────── */
+
+.archive-scene {
+  grid-area: scene;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(14px, 2.5vh, 32px);
+  padding: clamp(16px, 3vw, 40px);
+  background:
+    radial-gradient(ellipse 70% 55% at 50% 10%, rgba(91, 108, 249, 0.10) 0%, transparent 70%),
+    #08080e;
+  overflow: hidden;
+}
+
+.archive-brand { text-align: center; }
+.archive-icon {
+  font-size: clamp(2.2rem, 5vw, 4rem);
+  line-height: 1;
+  margin-bottom: 8px;
+  filter: drop-shadow(0 0 18px rgba(91,108,249,0.4));
+}
+.archive-title {
+  font-size: clamp(1.4rem, 3.5vw, 3rem);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  background: linear-gradient(135deg, #5b6cf9, #b06af9);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+.archive-sub {
+  margin-top: 6px;
+  font-size: clamp(0.72rem, 1.3vw, 1rem);
+  color: var(--text-muted);
+  letter-spacing: 0.05em;
+}
+
+/* Bookshelf */
+.bookshelf {
+  display: flex;
+  align-items: flex-end;
+  gap: clamp(6px, 1vw, 14px);
+  padding: clamp(10px, 1.5vw, 20px) clamp(12px, 2vw, 28px);
+  background: rgba(255,255,255,0.03);
+  border: 1px solid rgba(255,255,255,0.07);
+  border-radius: var(--radius-lg);
+  min-height: clamp(80px, 14vh, 160px);
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.book-spine {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: clamp(28px, 3.5vw, 48px);
+  height: clamp(70px, 12vh, 140px);
+  border-radius: 4px 4px 2px 2px;
+  cursor: default;
+  position: relative;
+  box-shadow: 2px 4px 10px rgba(0,0,0,0.5);
+  transition: transform 0.2s;
+}
+.book-spine:hover { transform: translateY(-6px); }
+
+.book-spine__year {
+  writing-mode: vertical-rl;
+  text-orientation: mixed;
+  transform: rotate(180deg);
+  font-size: clamp(0.55rem, 0.9vw, 0.78rem);
+  font-weight: 700;
+  color: rgba(255,255,255,0.85);
+  letter-spacing: 0.06em;
+}
+
+.archive-hint {
+  font-size: clamp(0.7rem, 1.2vw, 0.9rem);
+  color: var(--text-muted);
+  text-align: center;
+}
+
+/* ── Back button ────────────────────────────────────────────────────────────── */
+.back-btn {
+  position: fixed;
+  bottom: 16px;
+  left: 16px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 20px;
+  background: rgba(255,255,255,0.07);
+  border: 1px solid rgba(255,255,255,0.15);
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-decoration: none;
+  cursor: pointer;
+  z-index: 50;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 0.15s, color 0.15s;
+}
+.back-btn:active {
+  background: rgba(255,255,255,0.14);
+  color: var(--text);
+}
