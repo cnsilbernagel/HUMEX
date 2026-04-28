@@ -12,6 +12,11 @@
      1. Library view  – scrollable list of magazines from catalog.json
      2. Reader view   – PDF rendered via PDF.js, page-flip animation on swipe/tap
 
+   Page layout:
+     • Page 1            → single A4 portrait (front cover)
+     • Pages 2 .. N-1   → double-page spreads (two A4 side by side)
+     • Page N            → single A4 portrait (back cover)
+
    Magazines are stored in magazines/ and listed in magazines/catalog.json.
    See magazines/README.md for instructions on adding new issues.
 ═══════════════════════════════════════════════════════════════════════════ */
@@ -28,27 +33,16 @@ const CATALOG_URL   = 'magazines/catalog.json';
 const FLIP_HALF_MS  = 280; /* must match CSS animation duration */
 const TOUCH_BLOCK   = 600; /* ms to suppress synthetic click after pointerdown */
 
-/* Book-spine colours for the centre shelf (cycles if >8 issues) */
-const SPINE_COLORS = [
-  'linear-gradient(to bottom, #3b82f6, #1d4ed8)',
-  'linear-gradient(to bottom, #8b5cf6, #6d28d9)',
-  'linear-gradient(to bottom, #14b8a6, #0f766e)',
-  'linear-gradient(to bottom, #f59e0b, #b45309)',
-  'linear-gradient(to bottom, #ec4899, #9d174d)',
-  'linear-gradient(to bottom, #10b981, #065f46)',
-  'linear-gradient(to bottom, #f97316, #9a3412)',
-  'linear-gradient(to bottom, #6366f1, #3730a3)',
-];
-
 /* ── Per-zone state ──────────────────────────────────────────────────────── */
 const zones = {};
 [1, 2, 3, 4].forEach((n) => {
   zones[n] = {
-    pdfDoc:      null,
-    currentPage: 1,
-    totalPages:  0,
-    isFlipping:  false,
-    mode:        'library', /* 'library' | 'reading' */
+    pdfDoc:        null,
+    currentSpread: 0,
+    spreads:       [],   /* array of spread descriptors built by buildSpreads() */
+    totalPages:    0,
+    isFlipping:    false,
+    mode:          'library', /* 'library' | 'reading' */
   };
 });
 
@@ -94,37 +88,49 @@ async function loadCatalog() {
   }
 }
 
-/* ── Centre bookshelf ────────────────────────────────────────────────────── */
+/* ── Spread calculation ──────────────────────────────────────────────────── */
 
-function buildBookshelf() {
-  const shelf    = document.getElementById('bookshelf');
-  const hintEl   = document.getElementById('archiveHint');
-  if (!shelf) return;
+/**
+ * Build an ordered list of "spreads" for a magazine with `totalPages` pages.
+ *
+ * Each spread is an object with:
+ *   { type: 'single', pages: [n] }          – one A4 page (cover / back cover)
+ *   { type: 'spread', pages: [left, right] } – two A4 pages side by side
+ *
+ * Rules:
+ *   • Page 1  is always a single (front cover).
+ *   • Page N  is always a single (back cover), when N > 1.
+ *   • All inner pages (2 … N-1) are paired as consecutive double-page spreads.
+ *   • If there is an odd number of inner pages, the last inner page is shown
+ *     as a single (no blank right side is added).
+ */
+function buildSpreads(totalPages) {
+  const spreads = [];
+  if (totalPages <= 0) return spreads;
 
-  shelf.innerHTML = '';
+  /* Front cover */
+  spreads.push({ type: 'single', pages: [1] });
 
-  if (catalog.length === 0) {
-    hintEl.textContent = 'Keine Magazine im Katalog. Siehe magazines/README.md.';
-    return;
+  if (totalPages === 1) return spreads;
+
+  /* Inner pages as double spreads */
+  let p = 2;
+  const lastInner = totalPages - 1;
+  while (p <= lastInner) {
+    if (p + 1 <= lastInner) {
+      spreads.push({ type: 'spread', pages: [p, p + 1] });
+      p += 2;
+    } else {
+      /* Lone inner page (odd count of inner pages) */
+      spreads.push({ type: 'single', pages: [p] });
+      p += 1;
+    }
   }
 
-  catalog.forEach((mag, i) => {
-    const spine = document.createElement('div');
-    spine.className = 'book-spine';
-    spine.style.background = SPINE_COLORS[i % SPINE_COLORS.length];
-    spine.title = mag.title;
+  /* Back cover */
+  spreads.push({ type: 'single', pages: [totalPages] });
 
-    const yearEl = document.createElement('span');
-    yearEl.className = 'book-spine__year';
-    yearEl.textContent = String(mag.year);
-    spine.appendChild(yearEl);
-    shelf.appendChild(spine);
-  });
-
-  hintEl.textContent =
-    catalog.length === 1
-      ? '1 Ausgabe verfügbar – wähle in deiner Zone aus'
-      : `${catalog.length} Ausgaben verfügbar – wähle in deiner Zone aus`;
+  return spreads;
 }
 
 /* ── Zone DOM builder ────────────────────────────────────────────────────── */
@@ -163,7 +169,10 @@ function buildZone(n) {
     </div>
     <div class="flip-area" id="flip-area-${n}">
       <div class="flip-wrapper" id="flip-wrapper-${n}">
-        <canvas class="flip-canvas" id="flip-canvas-${n}"></canvas>
+        <div class="flip-pages" id="flip-pages-${n}">
+          <canvas class="flip-canvas"           id="flip-canvas-left-${n}"></canvas>
+          <canvas class="flip-canvas flip-canvas--right" id="flip-canvas-right-${n}"></canvas>
+        </div>
       </div>
       <!-- Loading / error overlay -->
       <div class="flip-overlay" id="flip-overlay-${n}">
@@ -246,20 +255,22 @@ async function openMagazine(zoneNum, mag) {
   showOverlay(zoneNum, false, 'Magazin wird geladen …');
 
   /* Reset state */
-  z.pdfDoc      = null;
-  z.currentPage = 1;
-  z.totalPages  = 0;
-  z.isFlipping  = false;
+  z.pdfDoc        = null;
+  z.currentSpread = 0;
+  z.spreads       = [];
+  z.totalPages    = 0;
+  z.isFlipping    = false;
 
   try {
     const url    = `magazines/${mag.file}`;
     const pdfDoc = await pdfjsLib.getDocument(url).promise;
     z.pdfDoc     = pdfDoc;
     z.totalPages = pdfDoc.numPages;
+    z.spreads    = buildSpreads(z.totalPages);
 
     hideOverlay(zoneNum);
     updatePageCounter(zoneNum);
-    await renderPage(zoneNum, 1);
+    await renderSpread(zoneNum, 0);
   } catch (err) {
     console.error(`Fehler beim Laden von ${mag.file}:`, err);
     showOverlay(zoneNum, true, `Magazin konnte nicht geladen werden.\n(${mag.file})`);
@@ -268,43 +279,89 @@ async function openMagazine(zoneNum, mag) {
 
 function closeReader(zoneNum) {
   const z = zones[zoneNum];
-  z.mode      = 'library';
-  z.pdfDoc    = null;
+  z.mode       = 'library';
+  z.pdfDoc     = null;
   z.isFlipping = false;
 
   document.getElementById(`view-reader-${zoneNum}`).classList.add('zone__view--hidden');
   document.getElementById(`view-library-${zoneNum}`).classList.remove('zone__view--hidden');
 }
 
-/* ── Page rendering ──────────────────────────────────────────────────────── */
+/* ── Spread rendering ────────────────────────────────────────────────────── */
 
-async function renderPage(zoneNum, pageNum) {
+/**
+ * Render the spread at `spreadIdx` into the two canvas elements of `zoneNum`.
+ * For single-page spreads only the left canvas is shown.
+ * For double-page spreads both canvases are shown side by side.
+ */
+async function renderSpread(zoneNum, spreadIdx) {
   const z = zones[zoneNum];
   if (!z.pdfDoc) return;
 
-  const area   = document.getElementById(`flip-area-${zoneNum}`);
-  const canvas = document.getElementById(`flip-canvas-${zoneNum}`);
-  if (!area || !canvas) return;
+  const spread = z.spreads[spreadIdx];
+  if (!spread) return;
 
-  const page      = await z.pdfDoc.getPage(pageNum);
-  const areaW     = area.clientWidth  || 300;
-  const areaH     = area.clientHeight || 400;
+  const area        = document.getElementById(`flip-area-${zoneNum}`);
+  const canvasLeft  = document.getElementById(`flip-canvas-left-${zoneNum}`);
+  const canvasRight = document.getElementById(`flip-canvas-right-${zoneNum}`);
+  if (!area || !canvasLeft || !canvasRight) return;
 
-  /* Scale to fit the flip-area, preserving PDF aspect ratio */
-  const unscaled  = page.getViewport({ scale: 1 });
-  const scale     = Math.min(areaW / unscaled.width, areaH / unscaled.height) * 0.96;
-  const viewport  = page.getViewport({ scale });
+  const areaW = area.clientWidth  || 400;
+  const areaH = area.clientHeight || 300;
 
-  canvas.width  = viewport.width;
-  canvas.height = viewport.height;
+  if (spread.type === 'single') {
+    /* Hide right canvas */
+    canvasRight.style.display = 'none';
 
-  await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+    const page     = await z.pdfDoc.getPage(spread.pages[0]);
+    const unscaled = page.getViewport({ scale: 1 });
+    const scale    = Math.min(areaW / unscaled.width, areaH / unscaled.height) * 0.96;
+    const viewport = page.getViewport({ scale });
+
+    canvasLeft.width  = viewport.width;
+    canvasLeft.height = viewport.height;
+    await page.render({ canvasContext: canvasLeft.getContext('2d'), viewport }).promise;
+
+  } else {
+    /* Show right canvas – each page gets roughly half the available width */
+    canvasRight.style.display = 'block';
+
+    const gap   = 3; /* px – matches CSS gap on .flip-pages */
+    const halfW = Math.floor((areaW - gap) / 2);
+
+    /* Use the left page's aspect ratio to compute a shared scale */
+    const pageLeft   = await z.pdfDoc.getPage(spread.pages[0]);
+    const unscaled   = pageLeft.getViewport({ scale: 1 });
+    const scale      = Math.min(halfW / unscaled.width, areaH / unscaled.height) * 0.96;
+    const vpLeft     = pageLeft.getViewport({ scale });
+
+    canvasLeft.width  = vpLeft.width;
+    canvasLeft.height = vpLeft.height;
+    await pageLeft.render({ canvasContext: canvasLeft.getContext('2d'), viewport: vpLeft }).promise;
+
+    const pageRight = await z.pdfDoc.getPage(spread.pages[1]);
+    const vpRight   = pageRight.getViewport({ scale });
+
+    canvasRight.width  = vpRight.width;
+    canvasRight.height = vpRight.height;
+    await pageRight.render({ canvasContext: canvasRight.getContext('2d'), viewport: vpRight }).promise;
+  }
 }
 
 function updatePageCounter(zoneNum) {
-  const z    = zones[zoneNum];
-  const el   = document.getElementById(`reader-pages-${zoneNum}`);
-  if (el) el.textContent = `${z.currentPage} / ${z.totalPages}`;
+  const z  = zones[zoneNum];
+  const el = document.getElementById(`reader-pages-${zoneNum}`);
+  if (!el) return;
+
+  const spread = z.spreads[z.currentSpread];
+  if (!spread) { el.textContent = ''; return; }
+
+  const total = z.totalPages;
+  if (spread.type === 'single') {
+    el.textContent = `${spread.pages[0]} / ${total}`;
+  } else {
+    el.textContent = `${spread.pages[0]}–${spread.pages[1]} / ${total}`;
+  }
 }
 
 /* ── Page-flip navigation ────────────────────────────────────────────────── */
@@ -313,26 +370,26 @@ async function flipPage(zoneNum, direction) {
   const z = zones[zoneNum];
   if (z.isFlipping || !z.pdfDoc) return;
 
-  const newPage = z.currentPage + (direction === 'next' ? 1 : -1);
-  if (newPage < 1 || newPage > z.totalPages) return;
+  const newSpread = z.currentSpread + (direction === 'next' ? 1 : -1);
+  if (newSpread < 0 || newSpread >= z.spreads.length) return;
 
   z.isFlipping = true;
 
-  const wrapper = document.getElementById(`flip-wrapper-${zoneNum}`);
+  const wrapper  = document.getElementById(`flip-wrapper-${zoneNum}`);
   const outClass = `flip-wrapper--out-${direction}`;
   const inClass  = `flip-wrapper--in-${direction}`;
 
-  /* First half: current page folds away */
+  /* First half: current spread folds away */
   wrapper.classList.add(outClass);
   await delay(FLIP_HALF_MS);
   wrapper.classList.remove(outClass);
 
   /* Swap content at the invisible midpoint */
-  z.currentPage = newPage;
+  z.currentSpread = newSpread;
   updatePageCounter(zoneNum);
-  await renderPage(zoneNum, newPage);
+  await renderSpread(zoneNum, newSpread);
 
-  /* Second half: new page unfolds in */
+  /* Second half: new spread unfolds in */
   wrapper.classList.add(inClass);
   await delay(FLIP_HALF_MS);
   wrapper.classList.remove(inClass);
@@ -367,8 +424,8 @@ function wireFlipArea(zoneNum) {
       else        flipPage(zoneNum, 'prev');
     } else if (Math.abs(dx) < 20 && Math.abs(dy) < 20) {
       /* Short tap: left half = prev, right half = next */
-      const rect   = area.getBoundingClientRect();
-      const tapX   = e.clientX - rect.left;
+      const rect = area.getBoundingClientRect();
+      const tapX = e.clientX - rect.left;
       if (tapX < rect.width / 2) flipPage(zoneNum, 'prev');
       else                       flipPage(zoneNum, 'next');
     }
@@ -409,7 +466,6 @@ async function init() {
   }
 
   await loadCatalog();
-  buildBookshelf();
   [1, 2, 3, 4].forEach(buildZone);
 }
 
