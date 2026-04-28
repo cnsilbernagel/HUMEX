@@ -93,7 +93,8 @@ html, body {
   display: flex;
   flex-direction: column;
 }
-.zone__view--hidden { display: none; }
+/* Increase specificity so this beats .zone__view--photo { display:flex } */
+.zone__view.zone__view--hidden { display: none; }
 
 /* ════════════════════════════════════════════════════════════════════════════
    SETTINGS VIEW
@@ -102,7 +103,7 @@ html, body {
 /* ── Viewfinder wrapper ─────────────────────────────────────────────────────── */
 .vf-wrap {
   flex: 1 1 0;
-  min-height: 0;
+  min-height: max(80px, 30%); /* never collapse on small screens */
   position: relative;
   background: #000;
   overflow: hidden;
@@ -619,7 +620,15 @@ html, body {
   flex-direction: column;
   gap: 4px;
   border-top: 1px solid rgba(255,255,255,.06);
+  /* Scrollable so all settings are reachable on small screens */
+  overflow-y: auto;
+  max-height: 65%;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255,255,255,.12) transparent;
 }
+.zone__controls::-webkit-scrollbar       { width: 3px; }
+.zone__controls::-webkit-scrollbar-track { background: transparent; }
+.zone__controls::-webkit-scrollbar-thumb { background: rgba(255,255,255,.12); border-radius: 3px; }
 
 /* Zone header */
 .zone__header {
@@ -882,23 +891,76 @@ html, body {
 .retake-btn:active { transform: scale(.97); opacity: .85; }
 
 /* ── Back button ─────────────────────────────────────────────────────────────── */
+/* Placed at the centre of the screen — the natural gap between all 4 zones —
+   so it does not cover any player's capture button or settings. */
 .back-btn {
   position: fixed;
-  bottom: 16px; left: 16px;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 10px 20px;
-  background: rgba(255,255,255,.07);
-  border: 1px solid rgba(255,255,255,.15);
+  gap: 5px;
+  padding: 6px 14px;
+  background: rgba(20,20,35,.82);
+  border: 1px solid rgba(255,255,255,.22);
   border-radius: 999px;
-  font-size: .82rem; font-weight: 600;
+  font-size: .72rem; font-weight: 600;
   color: var(--text-muted);
   text-decoration: none;
   cursor: pointer;
   z-index: 50;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
-  transition: background .15s, color .15s;
+  transition: background .15s, color .15s, opacity .15s;
+  white-space: nowrap;
 }
 .back-btn:active { background: rgba(255,255,255,.14); color: var(--text); }
+
+/* ════════════════════════════════════════════════════════════════════════════
+   RESPONSIVE – small screens (phones / small tablets)
+   Each zone is roughly half the screen in each axis, so tight on phones.
+   ════════════════════════════════════════════════════════════════════════════ */
+
+/* Portrait phone: max-width 540px */
+@media (max-width: 540px) {
+  .zone__controls {
+    padding: 3px 6px 5px;
+    gap: 3px;
+    max-height: 60%;
+  }
+
+  .zone__header { gap: 5px; }
+  .zone__num  { width: 20px; height: 20px; font-size: .65rem; }
+  .zone__title { font-size: .65rem; }
+
+  .scene-btn  { padding: 3px 2px; font-size: .55rem; }
+
+  .settings-rows { gap: 2px; }
+  .setting-row   { gap: 4px; }
+  .sr__label     { font-size: .5rem; width: 22px; }
+  .chip          { padding: 2px 5px; font-size: .55rem; min-height: 22px; }
+
+  .capture-btn { padding: 7px 10px; font-size: .75rem; }
+  .retake-btn  { padding: 7px 10px; font-size: .72rem; }
+
+  .photo-rating { font-size: .68rem; padding: 4px 7px; }
+  .eval-item    { font-size: .55rem; padding: 2px 5px; }
+}
+
+/* Landscape phone (short viewport) */
+@media (max-height: 480px) {
+  .zone__controls {
+    padding: 2px 6px 4px;
+    gap: 2px;
+    max-height: 58%;
+  }
+
+  .zone__header  { gap: 4px; }
+  .zone__num     { width: 18px; height: 18px; font-size: .6rem; }
+  .zone__title   { font-size: .6rem; }
+  .settings-rows { gap: 1px; }
+  .chip          { padding: 1px 4px; font-size: .52rem; min-height: 20px; }
+  .capture-btn   { padding: 5px 8px; font-size: .7rem; }
+  .retake-btn    { padding: 5px 8px; font-size: .68rem; }
+}
