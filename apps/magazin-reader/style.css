@@ -62,11 +62,11 @@ html, body {
   display: grid;
   width: 100vw;
   height: 100vh;
-  grid-template-columns: clamp(230px, 22vw, 370px) 1fr clamp(230px, 22vw, 370px);
+  grid-template-columns: 1fr 1fr;
   grid-template-rows: 1fr 1fr;
   grid-template-areas:
-    "zone4  scene  zone3"
-    "zone2  scene  zone1";
+    "zone4  zone3"
+    "zone2  zone1";
   gap: 3px;
   background: #050508;
 }
@@ -303,6 +303,16 @@ html, body {
   transform-origin: center center;
 }
 
+/* Two-canvas spread container */
+.flip-pages {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  width: 100%;
+  height: 100%;
+}
+
 .flip-canvas {
   display: block;
   max-width: 100%;
@@ -310,6 +320,11 @@ html, body {
   object-fit: contain;
   box-shadow: 0 8px 32px rgba(0,0,0,0.7);
   border-radius: 2px;
+}
+
+/* Right canvas hidden by default; shown for double-page spreads */
+.flip-canvas--right {
+  display: none;
 }
 
 /* Loading / error overlay inside flip-area */
