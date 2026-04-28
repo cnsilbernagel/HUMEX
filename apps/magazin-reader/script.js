@@ -33,6 +33,23 @@ const CATALOG_URL   = 'magazines/catalog.json';
 const FLIP_HALF_MS  = 280; /* must match CSS animation duration */
 const TOUCH_BLOCK   = 600; /* ms to suppress synthetic click after pointerdown */
 
+/*
+ * PDF.js renders into bitmap canvases. On the eyefactive TAURUS the browser
+ * often reports devicePixelRatio = 1 even though the physical 70"+ display
+ * needs much more bitmap detail. Therefore we do NOT rely on DPR alone.
+ *
+ * Render target:
+ *   At least 4x CSS resolution per PDF page for sharp 70" display output.
+ *   HiDPI browser DPR is also respected when it is higher.
+ *
+ * Safety cap:
+ *   Each canvas is limited to 24 megapixels to avoid GPU upload stalls and
+ *   browser canvas limits when four players render pages at the same time.
+ */
+const PDF_RENDER_QUALITY = 4;
+const PDF_MAX_CANVAS_PIXELS = 24_000_000;
+const RESIZE_RERENDER_DELAY = 180;
+
 /* ── Per-zone state ──────────────────────────────────────────────────────── */
 const zones = {};
 [1, 2, 3, 4].forEach((n) => {
@@ -43,16 +60,71 @@ const zones = {};
     totalPages:    0,
     isFlipping:    false,
     mode:          'library', /* 'library' | 'reading' */
+    renderSerial:  0,         /* invalidates stale async renders per zone */
+    lastAreaW:      0,
+    lastAreaH:      0,
   };
 });
 
 /* Shared catalog loaded once */
 let catalog = [];
+let resizeTimer = null;
 
 /* ── Utility ─────────────────────────────────────────────────────────────── */
 
 function delay(ms) {
   return new Promise((r) => setTimeout(r, ms));
+}
+
+/**
+ * Render one PDF page sharply into a canvas.
+ *
+ * The canvas is displayed at CSS size (`cssViewport`) but rendered internally
+ * at high resolution for sharpness on large displays.
+ */
+async function renderPdfPageToCanvas(page, canvas, cssViewport) {
+  const cssW = Math.max(1, Math.floor(cssViewport.width));
+  const cssH = Math.max(1, Math.floor(cssViewport.height));
+
+  let quality = Math.max(PDF_RENDER_QUALITY, window.devicePixelRatio || 1);
+  if (window.visualViewport?.scale) {
+    quality = Math.max(quality, (window.devicePixelRatio || 1) * window.visualViewport.scale);
+  }
+
+  let renderW = Math.floor(cssW * quality);
+  let renderH = Math.floor(cssH * quality);
+
+  const pixelCount = renderW * renderH;
+  if (pixelCount > PDF_MAX_CANVAS_PIXELS) {
+    const safeScale = Math.sqrt(PDF_MAX_CANVAS_PIXELS / pixelCount);
+    quality *= safeScale;
+    renderW = Math.floor(cssW * quality);
+    renderH = Math.floor(cssH * quality);
+  }
+
+  const renderViewport = page.getViewport({ scale: cssViewport.scale * quality });
+  const ctx = canvas.getContext('2d', { alpha: false, desynchronized: true });
+
+  canvas.width  = Math.max(1, Math.floor(renderViewport.width));
+  canvas.height = Math.max(1, Math.floor(renderViewport.height));
+
+  canvas.style.width  = `${cssW}px`;
+  canvas.style.height = `${cssH}px`;
+  canvas.style.imageRendering = 'auto';
+  canvas.style.transform = 'translateZ(0)';
+  canvas.style.backfaceVisibility = 'hidden';
+
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  await page.render({
+    canvasContext: ctx,
+    viewport: renderViewport,
+    intent: 'display',
+    background: 'rgb(255,255,255)',
+  }).promise;
 }
 
 /**
@@ -260,6 +332,7 @@ async function openMagazine(zoneNum, mag) {
   z.spreads       = [];
   z.totalPages    = 0;
   z.isFlipping    = false;
+  z.renderSerial += 1;
 
   try {
     const url    = `magazines/${mag.file}`;
@@ -282,6 +355,7 @@ function closeReader(zoneNum) {
   z.mode       = 'library';
   z.pdfDoc     = null;
   z.isFlipping = false;
+  z.renderSerial += 1;
 
   document.getElementById(`view-reader-${zoneNum}`).classList.add('zone__view--hidden');
   document.getElementById(`view-library-${zoneNum}`).classList.remove('zone__view--hidden');
@@ -298,6 +372,7 @@ async function renderSpread(zoneNum, spreadIdx) {
   const z = zones[zoneNum];
   if (!z.pdfDoc) return;
 
+  const renderId = ++z.renderSerial;
   const spread = z.spreads[spreadIdx];
   if (!spread) return;
 
@@ -306,21 +381,24 @@ async function renderSpread(zoneNum, spreadIdx) {
   const canvasRight = document.getElementById(`flip-canvas-right-${zoneNum}`);
   if (!area || !canvasLeft || !canvasRight) return;
 
-  const areaW = area.clientWidth  || 400;
-  const areaH = area.clientHeight || 300;
+  const areaRect = area.getBoundingClientRect();
+  const areaW = Math.max(1, Math.floor(areaRect.width  || area.clientWidth  || 400));
+  const areaH = Math.max(1, Math.floor(areaRect.height || area.clientHeight || 300));
+  z.lastAreaW = areaW;
+  z.lastAreaH = areaH;
 
   if (spread.type === 'single') {
     /* Hide right canvas */
     canvasRight.style.display = 'none';
 
     const page     = await z.pdfDoc.getPage(spread.pages[0]);
+    if (renderId !== z.renderSerial || !z.pdfDoc) return;
+
     const unscaled = page.getViewport({ scale: 1 });
-    const scale    = Math.min(areaW / unscaled.width, areaH / unscaled.height) * 0.96;
+    const scale    = Math.min(areaW / unscaled.width, areaH / unscaled.height) * 0.985;
     const viewport = page.getViewport({ scale });
 
-    canvasLeft.width  = viewport.width;
-    canvasLeft.height = viewport.height;
-    await page.render({ canvasContext: canvasLeft.getContext('2d'), viewport }).promise;
+    await renderPdfPageToCanvas(page, canvasLeft, viewport);
 
   } else {
     /* Show right canvas – each page gets roughly half the available width */
@@ -330,22 +408,42 @@ async function renderSpread(zoneNum, spreadIdx) {
     const halfW = Math.floor((areaW - gap) / 2);
 
     /* Use the left page's aspect ratio to compute a shared scale */
-    const pageLeft   = await z.pdfDoc.getPage(spread.pages[0]);
-    const unscaled   = pageLeft.getViewport({ scale: 1 });
-    const scale      = Math.min(halfW / unscaled.width, areaH / unscaled.height) * 0.96;
-    const vpLeft     = pageLeft.getViewport({ scale });
+    const pageLeft = await z.pdfDoc.getPage(spread.pages[0]);
+    if (renderId !== z.renderSerial || !z.pdfDoc) return;
 
-    canvasLeft.width  = vpLeft.width;
-    canvasLeft.height = vpLeft.height;
-    await pageLeft.render({ canvasContext: canvasLeft.getContext('2d'), viewport: vpLeft }).promise;
+    const unscaled = pageLeft.getViewport({ scale: 1 });
+    const scale    = Math.min(halfW / unscaled.width, areaH / unscaled.height) * 0.985;
+    const vpLeft   = pageLeft.getViewport({ scale });
+
+    await renderPdfPageToCanvas(pageLeft, canvasLeft, vpLeft);
+    if (renderId !== z.renderSerial || !z.pdfDoc) return;
 
     const pageRight = await z.pdfDoc.getPage(spread.pages[1]);
-    const vpRight   = pageRight.getViewport({ scale });
+    if (renderId !== z.renderSerial || !z.pdfDoc) return;
 
-    canvasRight.width  = vpRight.width;
-    canvasRight.height = vpRight.height;
-    await pageRight.render({ canvasContext: canvasRight.getContext('2d'), viewport: vpRight }).promise;
+    const vpRight = pageRight.getViewport({ scale });
+    await renderPdfPageToCanvas(pageRight, canvasRight, vpRight);
   }
+}
+
+function scheduleReaderRerender() {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => {
+    [1, 2, 3, 4].forEach((zoneNum) => {
+      const z = zones[zoneNum];
+      if (z.mode !== 'reading' || !z.pdfDoc || z.isFlipping) return;
+
+      const area = document.getElementById(`flip-area-${zoneNum}`);
+      if (!area) return;
+
+      const rect = area.getBoundingClientRect();
+      const areaW = Math.max(1, Math.floor(rect.width  || area.clientWidth  || 0));
+      const areaH = Math.max(1, Math.floor(rect.height || area.clientHeight || 0));
+      if (areaW === z.lastAreaW && areaH === z.lastAreaH) return;
+
+      renderSpread(zoneNum, z.currentSpread);
+    });
+  }, RESIZE_RERENDER_DELAY);
 }
 
 function updatePageCounter(zoneNum) {
@@ -388,6 +486,11 @@ async function flipPage(zoneNum, direction) {
   z.currentSpread = newSpread;
   updatePageCounter(zoneNum);
   await renderSpread(zoneNum, newSpread);
+
+  if (z.mode !== 'reading' || z.currentSpread !== newSpread) {
+    z.isFlipping = false;
+    return;
+  }
 
   /* Second half: new spread unfolds in */
   wrapper.classList.add(inClass);
@@ -467,6 +570,9 @@ async function init() {
 
   await loadCatalog();
   [1, 2, 3, 4].forEach(buildZone);
+
+  window.addEventListener('resize', scheduleReaderRerender);
+  window.visualViewport?.addEventListener('resize', scheduleReaderRerender);
 }
 
 document.addEventListener('DOMContentLoaded', init);
