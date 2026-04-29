@@ -890,32 +890,33 @@ html, body {
 }
 .retake-btn:active { transform: scale(.97); opacity: .85; }
 
-/* ── Back button ─────────────────────────────────────────────────────────────── */
-/* Placed at the centre of the screen — the natural gap between all 4 zones —
-   so it does not cover any player's capture button or settings. */
+/* ── Home button ─────────────────────────────────────────────────────────────── */
 .back-btn {
   position: fixed;
-  top: 50%;
+  bottom: 12px;
   left: 50%;
-  transform: translate(-50%, -50%);
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 6px 14px;
-  background: rgba(20,20,35,.82);
-  border: 1px solid rgba(255,255,255,.22);
-  border-radius: 999px;
-  font-size: .72rem; font-weight: 600;
+  transform: translateX(-50%);
+  z-index: 100;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: rgba(20, 20, 35, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.22);
   color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
   text-decoration: none;
   cursor: pointer;
-  z-index: 50;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
-  transition: background .15s, color .15s, opacity .15s;
-  white-space: nowrap;
+  transition: background 0.15s, color 0.15s, transform 0.1s;
 }
-.back-btn:active { background: rgba(255,255,255,.14); color: var(--text); }
+.back-btn:active {
+  background: rgba(255, 255, 255, 0.14);
+  color: var(--text);
+  transform: translateX(-50%) scale(0.93);
+}
 
 /* ════════════════════════════════════════════════════════════════════════════
    RESPONSIVE – small screens (phones / small tablets)
