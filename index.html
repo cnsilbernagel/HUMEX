@@ -7,80 +7,71 @@
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <main class="hub">
-    <div class="hub__brand">
-      <div class="hub__logo" aria-hidden="true">⬡</div>
-      <h1 class="hub__title">TAURUS</h1>
-      <p class="hub__subtitle">Interaktiver Tisch · eyefactive AppSuite</p>
+
+  <!-- ── Header branding ─────────────────────────────────────────────────── -->
+  <header class="hub-header">
+    <div class="hub-header__brand">
+      <span class="hub-header__logo" aria-hidden="true">⬡</span>
+      <h1 class="hub-header__title">TAURUS</h1>
+      <p class="hub-header__sub">Interaktiver Tisch · eyefactive AppSuite</p>
     </div>
+    <button class="hub-header__settings-btn" id="settingsBtn" aria-label="Einstellungen">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none"
+           stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+           width="22" height="22" aria-hidden="true">
+        <circle cx="12" cy="12" r="3"/>
+        <path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83
+                 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33
+                 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4
+                 a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06
+                 A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09
+                 A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83
+                 l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09
+                 a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83
+                 l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09
+                 a1.65 1.65 0 00-1.51 1z"/>
+      </svg>
+    </button>
+  </header>
 
-    <div class="hub__grid">
-      <!-- Persona Creator -->
-      <a href="apps/persona-creator/" class="app-tile" data-users="4">
-        <div class="app-tile__icon" aria-hidden="true">👥</div>
-        <div class="app-tile__body">
-          <h2 class="app-tile__name">Persona Creator</h2>
-          <p class="app-tile__desc">
-            Erschafft gemeinsam eine Persona. Vier Spieler bestimmen Grunddaten,
-            Hobbys, Persönlichkeit und Lebenssituation.
-          </p>
-          <span class="app-tile__badge">4 Spieler</span>
-        </div>
-      </a>
+  <!-- ── Bubble arena (physics canvas) ───────────────────────────────────── -->
+  <div class="bubble-arena" id="bubbleArena" touch-action="none"></div>
 
-      <!-- Klischee-Check -->
-      <a href="apps/klischee-check/" class="app-tile" data-users="4">
-        <div class="app-tile__icon" aria-hidden="true">🔍</div>
-        <div class="app-tile__body">
-          <h2 class="app-tile__name">Klischee-Check</h2>
-          <p class="app-tile__desc">
-            Baut gemeinsam eine Persona aus Hinweisen – dann kommt die Auflösung!
-            Werden eure Vorurteile sichtbar?
-          </p>
-          <span class="app-tile__badge">4 Spieler</span>
-        </div>
-      </a>
+  <!-- ── Settings panel ──────────────────────────────────────────────────── -->
+  <div class="settings-overlay" id="settingsOverlay" hidden>
+    <div class="settings-panel">
+      <h2 class="settings-panel__title">⚙ Einstellungen</h2>
 
-      <!-- Foto-Labor -->
-      <a href="apps/foto-labor/" class="app-tile" data-users="4">
-        <div class="app-tile__icon" aria-hidden="true">📷</div>
-        <div class="app-tile__body">
-          <h2 class="app-tile__name">Foto-Labor</h2>
-          <p class="app-tile__desc">
-            Lerne Kameraeinstellungen kennen! Blende, Verschlusszeit und ISO –
-            stelle ein, drücke auf Auslösen und entdecke, wie das Bild entsteht.
-          </p>
-          <span class="app-tile__badge">4 Spieler</span>
+      <div class="settings-panel__group">
+        <p class="settings-panel__label">Anzahl Spieler</p>
+        <div class="player-selector" id="playerSelector">
+          <button class="player-btn" data-count="2" type="button">2</button>
+          <button class="player-btn" data-count="3" type="button">3</button>
+          <button class="player-btn player-btn--active" data-count="4" type="button">4</button>
         </div>
-      </a>
+        <p class="settings-panel__hint">Gilt für alle Anwendungen als Standard</p>
+      </div>
 
-      <!-- Magazin Reader -->
-      <a href="apps/magazin-reader/" class="app-tile" data-users="4">
-        <div class="app-tile__icon" aria-hidden="true">📖</div>
-        <div class="app-tile__body">
-          <h2 class="app-tile__name">Magazine von Studierenden</h2>
-          <p class="app-tile__desc">
-            Stöbere im Archiv aller Ausgaben des Get it Magazins –
-            jeder Jahrgang, jeder Spieler sein eigenes Heft,
-            mit echter Umblätter-Animation.
-          </p>
-          <span class="app-tile__badge">4 Spieler</span>
-        </div>
-      </a>
+      <button class="settings-panel__close" id="settingsClose" type="button">Schließen</button>
+    </div>
+  </div>
 
-      <!-- Circle Master -->
-      <a href="apps/circle-master/" class="app-tile" data-users="4">
-        <div class="app-tile__icon" aria-hidden="true">⭕</div>
-        <div class="app-tile__body">
-          <h2 class="app-tile__name">Kreis-Meister</h2>
-          <p class="app-tile__desc">
-            Wer zeichnet den perfektesten Kreis? 90 Sekunden, unbegrenzte
-            Versuche – der höchste Prozentsatz gewinnt.
-          </p>
-          <span class="app-tile__badge">4 Spieler</span>
-        </div>
+  <!-- ── App detail popup ─────────────────────────────────────────────────── -->
+  <div class="detail-overlay" id="detailOverlay" hidden>
+    <div class="detail-card">
+      <button class="detail-card__close" id="detailClose" type="button" aria-label="Schließen">✕</button>
+      <div class="detail-card__icon" id="detailIcon" aria-hidden="true"></div>
+      <h2 class="detail-card__name" id="detailName"></h2>
+      <p class="detail-card__desc" id="detailDesc"></p>
+      <div class="detail-card__meta">
+        <span class="detail-card__badge" id="detailBadge"></span>
+      </div>
+      <a class="detail-card__launch" id="detailLaunch" href="#">
+        ▶ Jetzt spielen
       </a>
     </div>
-  </main>
+  </div>
+
+  <script src="script.js"></script>
 </body>
 </html>
