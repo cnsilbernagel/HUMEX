@@ -67,6 +67,8 @@ const RESTITUTION     = 0.72; // bounciness (0–1)
 const MAX_SPEED       = 28;
 const MIN_SPEED       = 0.08; // below this, zero velocity
 const THROW_HISTORY   = 6;    // pointer positions kept for throw calculation
+const THROW_LOOKBACK  = 4;    // history frames to average for throw velocity
+const MS_PER_FRAME    = 1000 / 60; // target frame time (≈16.67 ms @ 60 fps)
 const TAP_DIST_PX     = 14;   // max drag distance to be counted as a tap
 const TAP_TIME_MS     = 350;  // max duration to be counted as a tap
 const SAFE_PADDING    = 12;   // minimum distance from arena edge (px)
@@ -265,13 +267,13 @@ function finishCapture(bubble, e) {
   // ── Throw: compute velocity from recent history ──
   if (bubble.history.length >= 2) {
     const last = bubble.history[bubble.history.length - 1];
-    const prev = bubble.history[Math.max(0, bubble.history.length - 4)];
+    const prev = bubble.history[Math.max(0, bubble.history.length - THROW_LOOKBACK)];
     const dts  = last.t - prev.t;
     if (dts > 0 && dts < 250) {
       const pxPerMs = { x: (last.x - prev.x) / dts, y: (last.y - prev.y) / dts };
-      // Convert px/ms → px/frame (≈16.67 ms @ 60 fps)
-      bubble.vx = pxPerMs.x * 16.67;
-      bubble.vy = pxPerMs.y * 16.67;
+      // Convert px/ms → px/frame using target frame time
+      bubble.vx = pxPerMs.x * MS_PER_FRAME;
+      bubble.vy = pxPerMs.y * MS_PER_FRAME;
       const spd = Math.hypot(bubble.vx, bubble.vy);
       if (spd > MAX_SPEED) {
         bubble.vx = (bubble.vx / spd) * MAX_SPEED;
