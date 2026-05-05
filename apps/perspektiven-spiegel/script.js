@@ -229,9 +229,6 @@ function onCardTap(cardId, zone, cardEl) {
 
 function deselectCard() {
   if (!selectedCard) return;
-  const container = $(`cards${selectedCard.fromZone}`);
-  const cardEl = container?.querySelector(`[data-card-id="${selectedCard.cardId}"]`)
-                 || container?.querySelector(`.card[data-card-id="${selectedCard.cardId}"]`);
 
   // Remove selected state from all cards globally
   document.querySelectorAll('.card--selected').forEach((el) => {
