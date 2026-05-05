@@ -43,13 +43,8 @@
       <h2 class="settings-panel__title">⚙ Einstellungen</h2>
 
       <div class="settings-panel__group">
-        <p class="settings-panel__label">Anzahl Spieler</p>
-        <div class="player-selector" id="playerSelector">
-          <button class="player-btn" data-count="2" type="button">2</button>
-          <button class="player-btn" data-count="3" type="button">3</button>
-          <button class="player-btn player-btn--active" data-count="4" type="button">4</button>
-        </div>
-        <p class="settings-panel__hint">Gilt für alle Anwendungen als Standard</p>
+        <p class="settings-panel__label">Weitere Inhalte</p>
+        <p class="settings-panel__hint">Weitere Einstellungen folgen in Kürze – stay tuned! 🚀</p>
       </div>
 
       <button class="settings-panel__close" id="settingsClose" type="button">Schließen</button>
@@ -63,9 +58,25 @@
       <div class="detail-card__icon" id="detailIcon" aria-hidden="true"></div>
       <h2 class="detail-card__name" id="detailName"></h2>
       <p class="detail-card__desc" id="detailDesc"></p>
-      <div class="detail-card__meta">
-        <span class="detail-card__badge" id="detailBadge"></span>
+
+      <!-- Player count selector -->
+      <div class="detail-card__players">
+        <div class="detail-card__players-row">
+          <span class="detail-card__players-display" id="detailPlayersDisplay">4 Spieler</span>
+          <button class="detail-card__players-edit" id="detailPlayersEdit" type="button" aria-label="Spieleranzahl ändern">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor"
+                 width="16" height="16" aria-hidden="true">
+              <path d="M13.586 3.586a2 2 0 112.828 2.828l-.793.793-2.828-2.828.793-.793zM11.379 5.793L3 14.172V17h2.828l8.38-8.379-2.83-2.828z"/>
+            </svg>
+          </button>
+        </div>
+        <div class="detail-card__players-selector player-selector" id="detailPlayersSelector" hidden>
+          <button class="player-btn" data-count="2" type="button">2</button>
+          <button class="player-btn" data-count="3" type="button">3</button>
+          <button class="player-btn player-btn--active" data-count="4" type="button">4</button>
+        </div>
       </div>
+
       <a class="detail-card__launch" id="detailLaunch" href="#">
         ▶ Jetzt spielen
       </a>
