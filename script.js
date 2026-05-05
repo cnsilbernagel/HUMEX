@@ -9,16 +9,6 @@
 /* ── App data ────────────────────────────────────────────────────────────── */
 const APPS = [
   {
-    id:    'persona-creator',
-    icon:  '👥',
-    name:  'Persona Creator',
-    desc:  'Erschafft gemeinsam eine Persona. Spieler bestimmen Grunddaten, Hobbys, Persönlichkeit und Lebenssituation.',
-    href:  'apps/persona-creator/',
-    color: '#5b6cf9',
-    glow:  'rgba(91,108,249,0.55)',
-    bg:    'rgba(91,108,249,0.18)',
-  },
-  {
     id:    'klischee-check',
     icon:  '🔍',
     name:  'Klischee-Check',
@@ -58,6 +48,16 @@ const APPS = [
     glow:  'rgba(244,63,94,0.55)',
     bg:    'rgba(244,63,94,0.18)',
   },
+  {
+    id:    'perspektiven-spiegel',
+    icon:  '🧩',
+    name:  'Perspektiven-Spiegel',
+    desc:  'Kooperatives Empathie-Spiel: Jeder sieht die Welt anders! Kommuniziert, beschreibt eure Sichtweisen und löst gemeinsam das UX-Rätsel.',
+    href:  'apps/perspektiven-spiegel/',
+    color: '#06b6d4',
+    glow:  'rgba(6,182,212,0.55)',
+    bg:    'rgba(6,182,212,0.18)',
+  },
 ];
 
 /* ── Constants ───────────────────────────────────────────────────────────── */
@@ -89,13 +89,11 @@ const arena          = document.getElementById('bubbleArena');
 const settingsBtn    = document.getElementById('settingsBtn');
 const settingsOverlay = document.getElementById('settingsOverlay');
 const settingsClose  = document.getElementById('settingsClose');
-const playerSelector = document.getElementById('playerSelector');
 const detailOverlay  = document.getElementById('detailOverlay');
 const detailClose    = document.getElementById('detailClose');
 const detailIcon     = document.getElementById('detailIcon');
 const detailName     = document.getElementById('detailName');
 const detailDesc     = document.getElementById('detailDesc');
-const detailBadge    = document.getElementById('detailBadge');
 const detailLaunch   = document.getElementById('detailLaunch');
 
 /* ═══════════════════════════════════════════════════════════════════════════
@@ -401,12 +399,29 @@ function renderBubbles() {
    DETAIL POPUP
 ═══════════════════════════════════════════════════════════════════════════ */
 
+function updateDetailPlayerUI() {
+  const display  = document.getElementById('detailPlayersDisplay');
+  const selector = document.getElementById('detailPlayersSelector');
+  if (display)  display.textContent = `${playerCount} Spieler`;
+  if (selector) {
+    selector.querySelectorAll('.player-btn').forEach((btn) => {
+      const n = parseInt(btn.dataset.count, 10);
+      btn.classList.toggle('player-btn--active', n === playerCount);
+    });
+  }
+}
+
 function showDetail(app) {
   detailIcon.textContent   = app.icon;
   detailName.textContent   = app.name;
   detailDesc.textContent   = app.desc;
-  detailBadge.textContent  = `${playerCount} Spieler`;
   detailLaunch.href        = app.href;
+  updateDetailPlayerUI();
+
+  // Collapse player selector on open
+  const selector = document.getElementById('detailPlayersSelector');
+  if (selector) selector.setAttribute('hidden', '');
+
   detailOverlay.removeAttribute('hidden');
 }
 
@@ -424,6 +439,28 @@ function bindDetail() {
   detailOverlay.addEventListener('pointerdown', (e) => {
     if (e.target === detailOverlay) hideDetail();
   });
+
+  // Player count edit button (pencil icon in detail card)
+  const editBtn  = document.getElementById('detailPlayersEdit');
+  const selector = document.getElementById('detailPlayersSelector');
+  if (editBtn && selector) {
+    editBtn.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      const hidden = selector.hasAttribute('hidden');
+      if (hidden) selector.removeAttribute('hidden');
+      else        selector.setAttribute('hidden', '');
+    });
+
+    selector.querySelectorAll('.player-btn').forEach((btn) => {
+      btn.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        playerCount = parseInt(btn.dataset.count, 10);
+        saveSettings();
+        updateDetailPlayerUI();
+        selector.setAttribute('hidden', '');
+      });
+    });
+  }
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
@@ -440,16 +477,7 @@ function saveSettings() {
   localStorage.setItem('taurus_players', String(playerCount));
 }
 
-function applyPlayerButtons() {
-  playerSelector.querySelectorAll('.player-btn').forEach((btn) => {
-    const n = parseInt(btn.dataset.count, 10);
-    btn.classList.toggle('player-btn--active', n === playerCount);
-  });
-}
-
 function bindSettings() {
-  applyPlayerButtons();
-
   settingsBtn.addEventListener('pointerdown', (e) => {
     e.stopPropagation();
     settingsOverlay.removeAttribute('hidden');
@@ -462,15 +490,6 @@ function bindSettings() {
 
   settingsOverlay.addEventListener('pointerdown', (e) => {
     if (e.target === settingsOverlay) settingsOverlay.setAttribute('hidden', '');
-  });
-
-  playerSelector.querySelectorAll('.player-btn').forEach((btn) => {
-    btn.addEventListener('pointerdown', (e) => {
-      e.stopPropagation();
-      playerCount = parseInt(btn.dataset.count, 10);
-      applyPlayerButtons();
-      saveSettings();
-    });
   });
 }
 

@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>Perspektiven-Spiegel – TAURUS</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <!--
+    LAYOUT: 2×2 CSS-grid – each zone occupies one quarter of the screen.
+    ┌──────────┬──────────┐
+    │  Zone 4  │  Zone 3  │  ← rotated 180° (players sit at top edge)
+    │  (180°)  │  (180°)  │
+    ├──────────┼──────────┤
+    │  Zone 2  │  Zone 1  │  ← normal (players sit at bottom edge)
+    │   (0°)   │   (0°)   │
+    └──────────┴──────────┘
+    Center: fixed overlay with the shared puzzle board.
+
+    Visual accessibility filters per zone:
+      Zone 1 – Protanopie (Rot-Grün-Schwäche)
+      Zone 2 – Unschärfe (niedriger Visus)
+      Zone 3 – Nur-Text-Modus (keine Farben / Icons ausgeblendet)
+      Zone 4 – Tunnelblick (stark eingeschränktes Sichtfeld)
+  -->
+
+  <!-- SVG filter definitions (Protanopie simulation) -->
+  <svg width="0" height="0" style="position:absolute;overflow:hidden" aria-hidden="true">
+    <defs>
+      <filter id="protanopia" color-interpolation-filters="linearRGB">
+        <feColorMatrix type="matrix" values="
+          0.567  0.433  0      0  0
+          0.558  0.442  0      0  0
+          0      0.242  0.758  0  0
+          0      0      0      1  0"/>
+      </filter>
+    </defs>
+  </svg>
+
+  <!-- ── 2×2 zone grid ──────────────────────────────────────────────────── -->
+  <div class="ep-layout" id="epLayout">
+    <div class="zone zone--4" id="zone4">
+      <div class="zone__header">
+        <div class="zone__info">
+          <span class="zone__num">4</span>
+          <div>
+            <h2 class="zone__title">Spieler 4</h2>
+            <p class="zone__filter-tag">🔦 Tunnelblick</p>
+          </div>
+        </div>
+      </div>
+      <div class="zone__cards" id="cards4"></div>
+      <!-- Tunnel-vision vignette overlay -->
+      <div class="tunnel-overlay" aria-hidden="true"></div>
+    </div>
+
+    <div class="zone zone--3" id="zone3">
+      <div class="zone__header">
+        <div class="zone__info">
+          <span class="zone__num">3</span>
+          <div>
+            <h2 class="zone__title">Spieler 3</h2>
+            <p class="zone__filter-tag">📄 Nur-Text</p>
+          </div>
+        </div>
+      </div>
+      <div class="zone__cards" id="cards3"></div>
+    </div>
+
+    <div class="zone zone--2" id="zone2">
+      <div class="zone__header">
+        <div class="zone__info">
+          <span class="zone__num">2</span>
+          <div>
+            <h2 class="zone__title">Spieler 2</h2>
+            <p class="zone__filter-tag">👁 Unschärfe</p>
+          </div>
+        </div>
+      </div>
+      <div class="zone__cards" id="cards2"></div>
+    </div>
+
+    <div class="zone zone--1" id="zone1">
+      <div class="zone__header">
+        <div class="zone__info">
+          <span class="zone__num">1</span>
+          <div>
+            <h2 class="zone__title">Spieler 1</h2>
+            <p class="zone__filter-tag">🎨 Protanopie</p>
+          </div>
+        </div>
+      </div>
+      <div class="zone__cards" id="cards1"></div>
+    </div>
+  </div>
+
+  <!-- ── Central puzzle board (fixed overlay) ───────────────────────────── -->
+  <div class="ep-center" id="epCenter">
+    <div class="ep-center__title">UX-Puzzle</div>
+    <div class="slot-grid" id="slotGrid"></div>
+  </div>
+
+  <!-- ── Drag ghost (follows pointer across screen) ─────────────────────── -->
+  <div class="drag-ghost" id="dragGhost" aria-hidden="true"></div>
+
+  <!-- ── Pass-card modal ────────────────────────────────────────────────── -->
+  <div class="pass-modal" id="passModal" hidden role="dialog" aria-modal="true" aria-labelledby="passModalTitle">
+    <div class="pass-modal__card">
+      <h3 class="pass-modal__title" id="passModalTitle">Karte weitergeben an …</h3>
+      <div class="pass-modal__btns" id="passModalBtns"></div>
+      <button class="pass-modal__cancel" id="passModalCancel" type="button">Abbrechen</button>
+    </div>
+  </div>
+
+  <!-- ── Phase: INTRO ──────────────────────────────────────────────────── -->
+  <div class="phase-screen" id="phaseIntro" role="dialog" aria-modal="true" aria-labelledby="introTitle">
+    <div class="intro-wrapper">
+
+      <div class="intro-badge">🧩 Perspektiven-Spiegel</div>
+
+      <h1 class="intro-title" id="introTitle">Jeder sieht die Welt anders –<br>löst es gemeinsam!</h1>
+
+      <p class="intro-sub">
+        Willkommen beim Perspektiven-Spiegel! Vor euch liegt ein kooperatives UX-Rätsel.
+        Kommuniziert, was ihr seht – denn jede Person sieht die Karten durch eine andere Brille.
+      </p>
+
+      <div class="intro-filters">
+        <div class="intro-filter-item">
+          <span class="intro-filter-icon">🎨</span>
+          <span><strong>Spieler 1</strong> – Protanopie<br><small>Rot &amp; Grün kaum unterscheidbar</small></span>
+        </div>
+        <div class="intro-filter-item">
+          <span class="intro-filter-icon">👁</span>
+          <span><strong>Spieler 2</strong> – Unschärfe<br><small>Alles verschwommen</small></span>
+        </div>
+        <div class="intro-filter-item">
+          <span class="intro-filter-icon">📄</span>
+          <span><strong>Spieler 3</strong> – Nur-Text<br><small>Keine Farben oder Icons</small></span>
+        </div>
+        <div class="intro-filter-item">
+          <span class="intro-filter-icon">🔦</span>
+          <span><strong>Spieler 4</strong> – Tunnelblick<br><small>Eingeschränktes Sichtfeld</small></span>
+        </div>
+      </div>
+
+      <div class="intro-instructions">
+        <div class="intro-instr-row">
+          <span class="intro-instr-num">1</span>
+          <span>Baut gemeinsam das UX-Puzzle zusammen. Aber Achtung: Jeder von euch sieht die Welt anders. Kommuniziert!</span>
+        </div>
+        <div class="intro-instr-row">
+          <span class="intro-instr-num">2</span>
+          <span>Tippt eine Karte in eurer Zone an, um sie auszuwählen. Tippt dann einen freien Slot in der Mitte, um sie dort zu platzieren.</span>
+        </div>
+        <div class="intro-instr-row">
+          <span class="intro-instr-num">3</span>
+          <span>Ihr könnt Karten auch an andere Spieler weitergeben – tippt dafür auf <strong>„→ Weitergeben"</strong>.</span>
+        </div>
+        <div class="intro-instr-row">
+          <span class="intro-instr-num">4</span>
+          <span>In der Mitte liegt bereits eine Karte als Starthilfe. Findet heraus, welche Karte in welchen Slot gehört!</span>
+        </div>
+      </div>
+
+      <button class="phase-btn phase-btn--start" id="startGameBtn" type="button">
+        Spiel starten ▶
+      </button>
+
+    </div>
+  </div>
+
+  <!-- ── Phase: WIN ─────────────────────────────────────────────────────── -->
+  <div class="phase-screen phase-screen--hidden" id="phaseWin" role="dialog" aria-modal="true" aria-labelledby="winTitle">
+    <div class="win-wrapper">
+      <div class="win-emoji">🎉</div>
+      <h2 class="win-title" id="winTitle">Geschafft!</h2>
+      <p class="win-sub">
+        Ihr habt das UX-Puzzle gemeinsam gelöst! Trotz unterschiedlicher Sichtweisen
+        habt ihr kommuniziert und euch gegenseitig geholfen.
+      </p>
+      <p class="win-reflection">
+        💡 Was bedeutet das für echtes UX-Design? Nutzerinnen und Nutzer bringen
+        alle unterschiedliche Wahrnehmungen mit. Barrierefreiheit und Kommunikation machen den Unterschied!
+      </p>
+      <div class="win-actions">
+        <button class="phase-btn phase-btn--start" id="playAgainBtn" type="button">
+          🔄 Nochmal spielen
+        </button>
+        <a href="../../" class="phase-btn phase-btn--menu">
+          ← Zurück zum Menü
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Home button (hidden until game starts) ────────────────────────── -->
+  <a href="../../" class="back-btn back-btn--hidden" id="backBtn" aria-label="Zurück zum Startbildschirm">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor"
+         width="20" height="20" aria-hidden="true">
+      <path d="M10.707 2.293a1 1 0 00-1.414 0l-7 7a1 1 0 001.414 1.414L4 10.414V17a1 1 0 001 1h2a1 1 0 001-1v-2a1 1 0 011-1h2a1 1 0 011 1v2a1 1 0 001 1h2a1 1 0 001-1v-6.586l.293.293a1 1 0 001.414-1.414l-7-7z"/>
+    </svg>
+  </a>
+
+  <script src="script.js"></script>
+</body>
+</html>

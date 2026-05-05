@@ -755,6 +755,8 @@ function init() {
     ['phaseIntro', 'phaseReveal', 'phaseDiscuss'].forEach((id) => {
       document.getElementById(id)?.classList.add('phase-screen--hidden');
     });
+    // Reveal the home button once the game is actually running
+    document.getElementById('backBtn')?.classList.remove('back-btn--hidden');
   });
 
   document.getElementById('finalizeBtn')?.addEventListener('click', () => {
