@@ -102,10 +102,12 @@ const detailLaunch   = document.getElementById('detailLaunch');
 
 document.addEventListener('DOMContentLoaded', () => {
   loadSettings();
+  loadTheme();
   measureArena();
   createBubbles();
   bindSettings();
   bindDetail();
+  bindTheme();
   startLoop();
 
   window.addEventListener('resize', onResize);
@@ -461,6 +463,37 @@ function bindDetail() {
       });
     });
   }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   THEME
+═══════════════════════════════════════════════════════════════════════════ */
+
+function loadTheme() {
+  if (localStorage.getItem('taurus_theme') === 'light') {
+    document.body.classList.add('light-mode');
+  }
+  updateThemeBtn();
+}
+
+function bindTheme() {
+  const btn = document.getElementById('themeBtn');
+  if (!btn) return;
+  btn.addEventListener('pointerdown', (e) => {
+    e.stopPropagation();
+    const isLight = document.body.classList.toggle('light-mode');
+    localStorage.setItem('taurus_theme', isLight ? 'light' : 'dark');
+    updateThemeBtn();
+  });
+}
+
+function updateThemeBtn() {
+  const btn = document.getElementById('themeBtn');
+  if (!btn) return;
+  const isLight = document.body.classList.contains('light-mode');
+  btn.setAttribute('aria-label', isLight ? 'Dunkelmodus aktivieren' : 'Hellmodus aktivieren');
+  btn.querySelector('.icon-sun').style.display  = isLight ? 'none'  : '';
+  btn.querySelector('.icon-moon').style.display = isLight ? ''      : 'none';
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
