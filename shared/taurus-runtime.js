@@ -4,16 +4,22 @@
   const THEME_KEY = 'taurus_theme';
   const PLAYERS_KEY = 'taurus_players';
   const MUTE_KEY = 'taurus_audio_muted';
+  const VALID_PLAYER_COUNTS = [2, 3, 4];
+  const DEFAULT_PLAYER_COUNT = 4;
 
   const appNameFromPath = () => {
     const match = window.location.pathname.match(/apps\/([^/]+)/);
     return match ? match[1] : 'hub';
   };
 
-  const clampPlayers = (value) => (value === 2 || value === 3 || value === 4 ? value : 4);
+  const clampPlayers = (value) => (VALID_PLAYER_COUNTS.includes(value) ? value : DEFAULT_PLAYER_COUNT);
 
   const getTheme = () => (localStorage.getItem(THEME_KEY) === 'light' ? 'light' : 'dark');
-  const getPlayerCount = () => clampPlayers(parseInt(localStorage.getItem(PLAYERS_KEY), 10));
+  const getPlayerCount = () => {
+    const raw = localStorage.getItem(PLAYERS_KEY);
+    if (raw === null) return DEFAULT_PLAYER_COUNT;
+    return clampPlayers(parseInt(raw, 10));
+  };
   const isMuted = () => localStorage.getItem(MUTE_KEY) === '1';
 
   const setTheme = (theme) => {

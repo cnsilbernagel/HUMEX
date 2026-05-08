@@ -33,13 +33,13 @@ const PLAYER_COUNT = (() => {
 })();
 
 /* ── Player configuration ────────────────────────────────────────────────── */
-const ALL_PLAYERS = [
+const ALL_PLAYER_CONFIGS = [
   { id: 1, rotated: false, accentColor: '#3b82f6', glowColor: 'rgba(59,130,246,0.50)' },
   { id: 2, rotated: false, accentColor: '#8b5cf6', glowColor: 'rgba(139,92,246,0.50)' },
   { id: 3, rotated: true,  accentColor: '#14b8a6', glowColor: 'rgba(20,184,166,0.50)' },
   { id: 4, rotated: true,  accentColor: '#f59e0b', glowColor: 'rgba(245,158,11,0.50)' },
 ];
-const PLAYERS = ALL_PLAYERS.filter((p) => p.id <= PLAYER_COUNT);
+const PLAYERS = ALL_PLAYER_CONFIGS.filter((p) => p.id <= PLAYER_COUNT);
 
 /* ── Application state ───────────────────────────────────────────────────── */
 let gamePhase    = 'countdown'; // 'countdown' | 'playing' | 'finished'
