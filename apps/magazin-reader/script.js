@@ -65,6 +65,12 @@ const zones = {};
     lastAreaH:      0,
   };
 });
+const ACTIVE_ZONES = (() => {
+  const count = window.TaurusRuntime?.getPlayerCount?.();
+  if (count === 2) return [1, 2];
+  if (count === 3) return [1, 2, 3];
+  return [1, 2, 3, 4];
+})();
 
 /* Shared catalog loaded once */
 let catalog = [];
@@ -311,6 +317,7 @@ function fillLibrary(n) {
 /* ── Open / close magazine ───────────────────────────────────────────────── */
 
 async function openMagazine(zoneNum, mag) {
+  window.TaurusAudio?.playKey('magazin-reader', 'open_magazine');
   const z = zones[zoneNum];
   if (z.mode === 'reading') return;
 
@@ -351,6 +358,7 @@ async function openMagazine(zoneNum, mag) {
 }
 
 function closeReader(zoneNum) {
+  window.TaurusAudio?.playKey('magazin-reader', 'close_magazine');
   const z = zones[zoneNum];
   z.mode       = 'library';
   z.pdfDoc     = null;
@@ -561,6 +569,7 @@ function hideOverlay(zoneNum) {
 /* ── Init ────────────────────────────────────────────────────────────────── */
 
 async function init() {
+  window.TaurusAudio?.playKey('magazin-reader', 'intro');
   if (typeof pdfjsLib === 'undefined') {
     console.error(
       'PDF.js wurde nicht geladen. Bitte lib/pdf.min.js und ' +
@@ -569,7 +578,7 @@ async function init() {
   }
 
   await loadCatalog();
-  [1, 2, 3, 4].forEach(buildZone);
+  ACTIVE_ZONES.forEach(buildZone);
 
   window.addEventListener('resize', scheduleReaderRerender);
   window.visualViewport?.addEventListener('resize', scheduleReaderRerender);

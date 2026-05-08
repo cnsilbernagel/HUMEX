@@ -1,0 +1,69 @@
+/* Global app light-mode fallback */
+body.taurus-app-theme.light-mode {
+  filter: invert(1) hue-rotate(180deg);
+}
+
+/* Generic player-zone visibility */
+body.taurus-players-2 .zone--3,
+body.taurus-players-2 .zone--4 {
+  display: none !important;
+}
+
+body.taurus-players-3 .zone--4 {
+  display: none !important;
+}
+
+/* Circle Master layout adaption */
+body.taurus-players-2 .cm-layout {
+  grid-template-columns: 1fr 130px 1fr;
+  grid-template-rows: 1fr;
+  grid-template-areas: "zone2 center zone1";
+}
+
+body.taurus-players-2 .cm-layout .cm-center {
+  height: 100vh;
+}
+
+/* 3-player apps with center area: keep center, remove zone4 */
+body.taurus-players-3 .kc-layout,
+body.taurus-players-3 .pc-layout,
+body.taurus-players-3 .cm-layout {
+  grid-template-areas:
+    ".      .       zone3"
+    ".      center  ."
+    "zone2  .       zone1";
+}
+
+/* 2-player apps with center area */
+body.taurus-players-2 .kc-layout,
+body.taurus-players-2 .pc-layout {
+  grid-template-columns: 1fr 300px 1fr;
+  grid-template-rows: 1fr;
+  grid-template-areas: "zone2 center zone1";
+}
+
+/* 2/3-player for quadrant layouts */
+body.taurus-players-2 .fl-layout,
+body.taurus-players-2 .ep-layout,
+body.taurus-players-2 .mr-layout {
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr;
+  grid-template-areas: "zone2 zone1";
+}
+
+body.taurus-players-3 .fl-layout,
+body.taurus-players-3 .ep-layout,
+body.taurus-players-3 .mr-layout {
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+  grid-template-areas:
+    ". zone3"
+    "zone2 zone1";
+}
+
+/* Hide center space-only columns where needed */
+body.taurus-players-2 .cm-layout,
+body.taurus-players-2 .kc-layout,
+body.taurus-players-2 .pc-layout {
+  gap: 3px;
+}

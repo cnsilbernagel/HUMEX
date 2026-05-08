@@ -98,6 +98,12 @@ const TARGET_EV = 13;
 
 const zoneState = {};
 [1, 2, 3, 4].forEach((n) => { zoneState[n] = { ...DEFAULTS }; });
+const ACTIVE_ZONES = (() => {
+  const count = window.TaurusRuntime?.getPlayerCount?.();
+  if (count === 2) return [1, 2];
+  if (count === 3) return [1, 2, 3];
+  return [1, 2, 3, 4];
+})();
 
 /* ── Multi-touch helper ──────────────────────────────────────────────────── */
 
@@ -448,6 +454,7 @@ function setHUD(n, ap, sh, iso, expStr, expColor) {
 /* ── Photo capture ───────────────────────────────────────────────────────── */
 
 function capturePhoto(n) {
+  window.TaurusAudio?.playKey('foto-labor', 'capture');
   const state = zoneState[n];
   const ec    = calcEC(state);
   const wrap  = document.getElementById(`vf-wrap-${n}`);
@@ -518,6 +525,7 @@ function buildPhotoFrame(n, state, ec) {
 }
 
 function retakePhoto(n) {
+  window.TaurusAudio?.playKey('foto-labor', 'retake');
   document.getElementById(`view-photo-${n}`).classList.add('zone__view--hidden');
   document.getElementById(`view-settings-${n}`).classList.remove('zone__view--hidden');
   /* Clean up photo frame */
@@ -597,7 +605,8 @@ function evalNoise(iso) {
 /* ── Init ────────────────────────────────────────────────────────────────── */
 
 function init() {
-  [1, 2, 3, 4].forEach(buildZone);
+  window.TaurusAudio?.playKey('foto-labor', 'intro');
+  ACTIVE_ZONES.forEach(buildZone);
 }
 
 document.addEventListener('DOMContentLoaded', init);

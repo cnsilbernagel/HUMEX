@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
   <title>TAURUS – App Hub</title>
   <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="./shared/taurus-runtime.css" />
 </head>
 <body>
 
@@ -73,6 +74,14 @@
         <p class="settings-panel__hint">Weitere Einstellungen folgen in Kürze – stay tuned! 🚀</p>
       </div>
 
+      <div class="settings-panel__group">
+        <p class="settings-panel__label">Audio</p>
+        <button class="settings-audio-toggle" id="audioToggle" type="button" aria-pressed="false" aria-label="Audio ausschalten">
+          <span class="settings-audio-toggle__icon" id="audioToggleIcon" aria-hidden="true">🔊</span>
+          <span class="settings-audio-toggle__text" id="audioToggleText">Audio an</span>
+        </button>
+      </div>
+
       <button class="settings-panel__close" id="settingsClose" type="button">Schließen</button>
     </div>
   </div>
@@ -109,6 +118,8 @@
     </div>
   </div>
 
+    <script src="./config/taurus-audio-config.js"></script>
+  <script src="./shared/taurus-runtime.js"></script>
   <script src="script.js"></script>
 </body>
 </html>

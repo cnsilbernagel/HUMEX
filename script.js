@@ -77,6 +77,7 @@ const SAFE_PADDING    = 12;   // minimum distance from arena edge (px)
 let arenaW = 0;
 let arenaH = 0;
 let playerCount = 4;
+let audioMuted = false;
 let rafId = null;
 
 /** @type {{ app: object, x: number, y: number, vx: number, vy: number,
@@ -95,6 +96,9 @@ const detailIcon     = document.getElementById('detailIcon');
 const detailName     = document.getElementById('detailName');
 const detailDesc     = document.getElementById('detailDesc');
 const detailLaunch   = document.getElementById('detailLaunch');
+const audioToggle    = document.getElementById('audioToggle');
+const audioToggleIcon = document.getElementById('audioToggleIcon');
+const audioToggleText = document.getElementById('audioToggleText');
 
 /* ═══════════════════════════════════════════════════════════════════════════
    INIT
@@ -470,7 +474,8 @@ function bindDetail() {
 ═══════════════════════════════════════════════════════════════════════════ */
 
 function loadTheme() {
-  if (localStorage.getItem('taurus_theme') === 'light') {
+  const theme = window.TaurusRuntime?.getTheme ? window.TaurusRuntime.getTheme() : (localStorage.getItem('taurus_theme') === 'light' ? 'light' : 'dark');
+  if (theme === 'light') {
     document.body.classList.add('light-mode');
   }
   updateThemeBtn();
@@ -482,7 +487,8 @@ function bindTheme() {
   btn.addEventListener('pointerdown', (e) => {
     e.stopPropagation();
     const isLight = document.body.classList.toggle('light-mode');
-    localStorage.setItem('taurus_theme', isLight ? 'light' : 'dark');
+    if (window.TaurusRuntime?.setTheme) window.TaurusRuntime.setTheme(isLight ? 'light' : 'dark');
+    else localStorage.setItem('taurus_theme', isLight ? 'light' : 'dark');
     updateThemeBtn();
   });
 }
@@ -501,13 +507,28 @@ function updateThemeBtn() {
 ═══════════════════════════════════════════════════════════════════════════ */
 
 function loadSettings() {
-  const stored = parseInt(localStorage.getItem('taurus_players'), 10);
+  const stored = window.TaurusRuntime?.getPlayerCount ? window.TaurusRuntime.getPlayerCount() : parseInt(localStorage.getItem('taurus_players'), 10);
   if (stored === 2 || stored === 3 || stored === 4) playerCount = stored;
   else playerCount = 4;
+
+  if (window.TaurusRuntime?.isMuted) audioMuted = window.TaurusRuntime.isMuted();
+  else audioMuted = localStorage.getItem('taurus_audio_muted') === '1';
 }
 
 function saveSettings() {
-  localStorage.setItem('taurus_players', String(playerCount));
+  if (window.TaurusRuntime?.setPlayerCount) window.TaurusRuntime.setPlayerCount(playerCount);
+  else localStorage.setItem('taurus_players', String(playerCount));
+
+  if (window.TaurusRuntime?.setMuted) window.TaurusRuntime.setMuted(audioMuted);
+  else localStorage.setItem('taurus_audio_muted', audioMuted ? '1' : '0');
+}
+
+function updateAudioUI() {
+  if (!audioToggle || !audioToggleIcon || !audioToggleText) return;
+  audioToggle.setAttribute('aria-pressed', audioMuted ? 'false' : 'true');
+  audioToggle.setAttribute('aria-label', audioMuted ? 'Audio einschalten' : 'Audio ausschalten');
+  audioToggleIcon.textContent = audioMuted ? '🔇' : '🔊';
+  audioToggleText.textContent = audioMuted ? 'Audio aus' : 'Audio an';
 }
 
 function bindSettings() {
@@ -524,6 +545,16 @@ function bindSettings() {
   settingsOverlay.addEventListener('pointerdown', (e) => {
     if (e.target === settingsOverlay) settingsOverlay.setAttribute('hidden', '');
   });
+
+  if (audioToggle) {
+    updateAudioUI();
+    audioToggle.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      audioMuted = !audioMuted;
+      saveSettings();
+      updateAudioUI();
+    });
+  }
 }
 
 /* ── Utility ─────────────────────────────────────────────────────────────── */

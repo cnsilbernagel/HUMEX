@@ -79,6 +79,7 @@ const $el = (tag, cls) => { const e = document.createElement(tag); if (cls) e.cl
 
 /* ── Entry point ─────────────────────────────────────────────────────────── */
 document.addEventListener('DOMContentLoaded', () => {
+  window.TaurusAudio?.playKey('perspektiven-spiegel', 'intro');
   initGame();
   bindIntro();
   bindPassModal();
@@ -302,6 +303,7 @@ function checkWin() {
   if (!allFilled) return;
 
   gamePhase = 'win';
+  window.TaurusAudio?.playKey('perspektiven-spiegel', 'game_win');
   setTimeout(() => {
     const winScreen = $('phaseWin');
     winScreen?.classList.remove('phase-screen--hidden');
@@ -373,6 +375,7 @@ function bindPassModal() {
 function bindIntro() {
   $('startGameBtn')?.addEventListener('pointerdown', (e) => {
     e.stopPropagation();
+    window.TaurusAudio?.playKey('perspektiven-spiegel', 'game_start');
     startGame();
   });
 }

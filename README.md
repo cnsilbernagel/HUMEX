@@ -44,9 +44,29 @@ python3 -m http.server 8080
 
 Package the entire repository as a ZIP and upload it to the AppSuite CMS. Set `index.html` as the entry point. The application runs fully client-side with no back-end dependencies.
 
+## Global Runtime Settings
+
+The suite now shares global settings across hub and apps via `localStorage`:
+
+- `taurus_theme` (`dark` default, optional `light`)
+- `taurus_players` (`4` default, supports `2`, `3`, `4`)
+- `taurus_audio_muted` (`0` default, `1` = muted)
+
+Runtime helper files:
+
+- `shared/taurus-runtime.js` (shared theme/player/audio runtime)
+- `shared/taurus-runtime.css` (shared player-layout + app light-mode fallback)
+
+## Audio Moderation Configuration
+
+Use `config/taurus-audio-config.js` to map moderation events to audio filenames.
+
+- Set an event to `null` if no audio should be played.
+- Place audio files in `config/audio/`.
+- The hub settings contain an audio on/off toggle (mute).
+
 ## Adding More Apps
 
 1. Create a new directory under `apps/<app-name>/`
 2. Add an `app-tile` entry in `index.html`
 3. Implement the app following the same HTML5 / vanilla JS pattern
-
