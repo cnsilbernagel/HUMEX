@@ -734,6 +734,8 @@ function startNewRound() {
 /* ── Init ────────────────────────────────────────────────────────────────── */
 
 function init() {
+  window.TaurusAudio?.playKey('klischee-check', 'intro');
+
   /* Build chips – Zone 1: Grunddaten */
   buildChips('grp-gender', 'gender',   'single');
   buildChips('grp-age',    'ageRange', 'single');
@@ -751,6 +753,7 @@ function init() {
 
   /* Wire up buttons */
   document.getElementById('startGameBtn')?.addEventListener('click', () => {
+    window.TaurusAudio?.playKey('klischee-check', 'game_start');
     showPhase(null); /* hide all phase screens → show build layout */
     ['phaseIntro', 'phaseReveal', 'phaseDiscuss'].forEach((id) => {
       document.getElementById(id)?.classList.add('phase-screen--hidden');
@@ -761,6 +764,7 @@ function init() {
 
   document.getElementById('finalizeBtn')?.addEventListener('click', () => {
     if (!isPersonaComplete()) return;
+    window.TaurusAudio?.playKey('klischee-check', 'reveal');
     renderReveal();
     showPhase('phaseReveal');
   });
@@ -768,6 +772,7 @@ function init() {
   document.getElementById('resetBtn')?.addEventListener('click', resetBuildState);
 
   document.getElementById('toDiscussBtn')?.addEventListener('click', () => {
+    window.TaurusAudio?.playKey('klischee-check', 'discussion');
     renderDiscuss();
     showPhase('phaseDiscuss');
   });

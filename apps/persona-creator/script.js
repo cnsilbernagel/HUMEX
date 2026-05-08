@@ -314,6 +314,8 @@ function showCompletionModal() {
 /* ── Init ────────────────────────────────────────────────────────────────── */
 
 function init() {
+  window.TaurusAudio?.playKey('persona-creator', 'intro');
+
   /* Zone 1 – Grunddaten */
   buildChips('grp-name',     'name',     'single');
   buildChips('grp-age',      'ageRange', 'single');
@@ -333,10 +335,16 @@ function init() {
 
   /* Button bindings */
   document.getElementById('finalizeBtn')?.addEventListener('click', () => {
-    if (isPersonaComplete()) showCompletionModal();
+    if (isPersonaComplete()) {
+      window.TaurusAudio?.playKey('persona-creator', 'finalize');
+      showCompletionModal();
+    }
   });
 
-  document.getElementById('resetBtn')?.addEventListener('click', resetState);
+  document.getElementById('resetBtn')?.addEventListener('click', () => {
+    window.TaurusAudio?.playKey('persona-creator', 'reset');
+    resetState();
+  });
 
   document.getElementById('newPersonaBtn')?.addEventListener('click', () => {
     const overlay = document.getElementById('modalOverlay');

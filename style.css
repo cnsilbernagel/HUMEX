@@ -282,6 +282,32 @@ body.light-mode::before {
   text-align: center;
 }
 
+.settings-audio-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid var(--card-border);
+  border-radius: 999px;
+  background: var(--btn-bg);
+  color: var(--text);
+  padding: 10px 18px;
+  font-family: var(--font);
+  font-size: clamp(0.82rem, 1.3vw, 0.98rem);
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background 0.2s, transform 0.1s;
+}
+
+.settings-audio-toggle:active {
+  background: var(--btn-bg-active);
+  transform: scale(0.97);
+}
+
+.settings-audio-toggle__icon {
+  font-size: 1rem;
+}
+
 .player-selector {
   display: flex;
   gap: 10px;
@@ -487,4 +513,3 @@ body.light-mode::before {
 .detail-card__players-selector {
   animation: panelIn 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
-
