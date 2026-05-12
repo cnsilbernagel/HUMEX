@@ -1,68 +1,95 @@
-/* ═══════════════════════════════════════════════════════════════════════════
-   Kreis-Meister – TAURUS / eyefactive AppSuite
-   4-player freehand-circle drawing game for the TAURUS touch table.
-
-   Layout (mirrors Persona Creator):
-     Zone 1 (bottom-right, 0°)   → Spieler 1  – blue
-     Zone 2 (bottom-left,  0°)   → Spieler 2  – violet
-     Zone 3 (top-right,   180°)  → Spieler 3  – teal
-     Zone 4 (top-left,    180°)  → Spieler 4  – amber
-
-   Game flow:
-     1. Countdown overlay: 3 → 2 → 1 → GO!
-     2. 90-second drawing phase – each player draws circles freehand.
-        · Touch/mouse down starts a new stroke (clears previous drawing).
-        · Touch/mouse up triggers circle-quality analysis.
-        · If the path is a valid closed circle the score (0–100 %) is shown.
-        · The player can tap "Einfrieren" to lock in their current score.
-     3. Results overlay: ranked list of scores, winner highlighted.
-═══════════════════════════════════════════════════════════════════════════ */
-
 'use strict';
 
-/* ── Constants ───────────────────────────────────────────────────────────── */
-const GAME_DURATION   = 90;   // seconds
-const COUNTDOWN_FROM  = 3;
-const MIN_POINTS      = 28;   // minimum pointer samples for a valid stroke
-const MIN_RADIUS_CSS  = 22;   // minimum circle radius in CSS px (before DPR)
-const MAX_CLOSURE_R   = 2.2;  // path is "open" when closure gap > this × avgR
+const GAME_DURATION = 90;
+const COUNTDOWN_FROM = 3;
+const MIN_POINTS = 28;
+const MIN_RADIUS_CSS = 22;
+const MAX_CLOSURE_R = 2.2;
+// 72 bins = 5° resolution across 360°, good trade-off between precision and stability for freehand input.
+const HARMONIC_ANALYSIS_BINS = 72;
+const HARMONIC_EPSILON = 1e-6;
+
 const PLAYER_COUNT = (() => {
   const fromRuntime = window.TaurusRuntime?.getPlayerCount?.();
-  const parsed = Number.isInteger(fromRuntime) ? fromRuntime : parseInt(localStorage.getItem('taurus_players'), 10);
+  const parsed = Number.isInteger(fromRuntime)
+    ? fromRuntime
+    : parseInt(localStorage.getItem('taurus_players'), 10);
   return parsed === 2 || parsed === 3 || parsed === 4 ? parsed : 4;
 })();
 
-/* ── Player configuration ────────────────────────────────────────────────── */
 const ALL_PLAYER_CONFIGS = [
-  { id: 1, rotated: false, accentColor: '#3b82f6', glowColor: 'rgba(59,130,246,0.50)' },
-  { id: 2, rotated: false, accentColor: '#8b5cf6', glowColor: 'rgba(139,92,246,0.50)' },
-  { id: 3, rotated: true,  accentColor: '#14b8a6', glowColor: 'rgba(20,184,166,0.50)' },
-  { id: 4, rotated: true,  accentColor: '#f59e0b', glowColor: 'rgba(245,158,11,0.50)' },
+  { id: 1, rotated: false, accentColor: '#3b82f6' },
+  { id: 2, rotated: false, accentColor: '#8b5cf6' },
+  { id: 3, rotated: true, accentColor: '#14b8a6' },
+  { id: 4, rotated: true, accentColor: '#f59e0b' },
 ];
 const PLAYERS = ALL_PLAYER_CONFIGS.filter((p) => p.id <= PLAYER_COUNT);
 
-/* ── Application state ───────────────────────────────────────────────────── */
-let gamePhase    = 'countdown'; // 'countdown' | 'playing' | 'finished'
-let timerHandle  = null;
-let timeLeft     = GAME_DURATION;
+const LEVELS = [
+  {
+    key: 'circle',
+    name: 'Kreis-Meister',
+    subtitle: 'Zeichne in 90 Sekunden den perfekten Kreis!',
+    hint: '○',
+    clearOnDown: true,
+    analyzer: analyzeCircle,
+    shape: 'circle',
+  },
+  {
+    key: 'square',
+    name: 'Formen-Meister · Quadrat',
+    subtitle: 'Zeichne in 90 Sekunden ein möglichst perfektes Quadrat!',
+    hint: '□',
+    clearOnDown: false,
+    analyzer: (points) => analyzeRegularPolygon(points, 4),
+    shape: 'square',
+    sides: 4,
+  },
+  {
+    key: 'triangle',
+    name: 'Formen-Meister · Dreieck',
+    subtitle: 'Zeichne in 90 Sekunden ein möglichst perfektes Dreieck!',
+    hint: '△',
+    clearOnDown: false,
+    analyzer: (points) => analyzeRegularPolygon(points, 3),
+    shape: 'triangle',
+    sides: 3,
+  },
+];
 
-/** @type {Object.<number, {score:number|null, frozen:boolean, activePointer:number|null, points:Array}>} */
-const playerState = {};
-PLAYERS.forEach(({ id }) => {
-  playerState[id] = { score: null, frozen: false, activePointer: null, points: [] };
+let currentLevelIndex = 0;
+let gamePhase = 'countdown';
+let timerHandle = null;
+let timeLeft = GAME_DURATION;
+
+const levelResults = {};
+LEVELS.forEach((level) => {
+  levelResults[level.key] = {};
+  PLAYERS.forEach(({ id }) => {
+    levelResults[level.key][id] = null;
+  });
 });
 
-/* ── DOM helper ──────────────────────────────────────────────────────────── */
+const playerState = {};
+PLAYERS.forEach(({ id }) => {
+  playerState[id] = {
+    score: null,
+    frozen: false,
+    activePointer: null,
+    points: [],
+    currentStroke: [],
+  };
+});
+
 const $id = (id) => document.getElementById(id);
 
-/* ── Entry point ─────────────────────────────────────────────────────────── */
 document.addEventListener('DOMContentLoaded', () => {
-  // Two rAF passes ensure CSS layout is fully computed before we read sizes.
   requestAnimationFrame(() => {
     requestAnimationFrame(() => {
       initCanvases();
-      setupFreezeButtons();
+      setupPlayerButtons();
       window.TaurusAudio?.playKey('circle-master', 'game_intro');
+      applyLevelUI();
       startCountdown();
     });
   });
@@ -70,9 +97,9 @@ document.addEventListener('DOMContentLoaded', () => {
   $id('playAgainBtn')?.addEventListener('click', () => location.reload());
 });
 
-/* ═══════════════════════════════════════════════════════════════════════════
-   CANVAS SETUP
-═══════════════════════════════════════════════════════════════════════════ */
+function getLevel() {
+  return LEVELS[currentLevelIndex];
+}
 
 function initCanvases() {
   PLAYERS.forEach((player) => {
@@ -85,341 +112,488 @@ function initCanvases() {
   window.addEventListener('resize', () => {
     PLAYERS.forEach(({ id }) => {
       const canvas = $id(`canvas${id}`);
-      if (canvas) fitCanvas(canvas);
+      if (!canvas) return;
+      fitCanvas(canvas);
+      redrawPlayerCanvas(id);
     });
   });
 }
 
-/**
- * Set the canvas bitmap resolution to match its CSS display size × DPR,
- * then scale the 2D context so that all draw calls use CSS-pixel coordinates.
- */
 function fitCanvas(canvas) {
   const wrap = canvas.parentElement;
   const { width, height } = wrap.getBoundingClientRect();
   const dpr = window.devicePixelRatio || 1;
 
-  canvas.width  = Math.round(width  * dpr);
+  canvas.width = Math.round(width * dpr);
   canvas.height = Math.round(height * dpr);
 
   const ctx = canvas.getContext('2d');
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0); // replaces any previous scale
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 }
 
-/* ── CSS dimensions of a canvas (independent of DPR) ── */
 function cssSize(canvas) {
   return { w: canvas.clientWidth, h: canvas.clientHeight };
 }
 
-/* ═══════════════════════════════════════════════════════════════════════════
-   POINTER / TOUCH INPUT
-═══════════════════════════════════════════════════════════════════════════ */
-
 function setupDrawing(canvas, player) {
-  canvas.addEventListener('pointerdown',   (e) => onDown(e, canvas, player));
-  canvas.addEventListener('pointermove',   (e) => onMove(e, canvas, player));
-  canvas.addEventListener('pointerup',     (e) => onUp(e, canvas, player));
+  canvas.addEventListener('pointerdown', (e) => onDown(e, canvas, player));
+  canvas.addEventListener('pointermove', (e) => onMove(e, canvas, player));
+  canvas.addEventListener('pointerup', (e) => onUp(e, canvas, player));
   canvas.addEventListener('pointercancel', (e) => onUp(e, canvas, player));
 }
 
-/**
- * Convert a pointer event into canvas CSS-pixel coordinates.
- * For zones that are CSS-rotated 180° the coordinate axes are flipped
- * so the drawing feels natural to the player on the opposite side.
- */
 function eventToCanvasPoint(e, canvas, rotated) {
   const rect = canvas.getBoundingClientRect();
   let x = e.clientX - rect.left;
   let y = e.clientY - rect.top;
   if (rotated) {
-    x = rect.width  - x;
+    x = rect.width - x;
     y = rect.height - y;
   }
   return { x, y };
 }
 
 function onDown(e, canvas, player) {
-  if (gamePhase !== 'playing')           return;
-  if (playerState[player.id].frozen)     return;
-  // Accept only the first pointer per zone (ignore additional fingers).
+  const level = getLevel();
+  if (gamePhase !== 'playing') return;
+  if (playerState[player.id].frozen) return;
   if (playerState[player.id].activePointer !== null) return;
 
   e.preventDefault();
   canvas.setPointerCapture(e.pointerId);
 
-  playerState[player.id].activePointer = e.pointerId;
-  playerState[player.id].points        = [];
+  const ps = playerState[player.id];
+  ps.activePointer = e.pointerId;
+  ps.currentStroke = [];
 
-  // Clear previous drawing on new attempt start.
-  const { w, h } = cssSize(canvas);
-  canvas.getContext('2d').clearRect(0, 0, w, h);
+  if (level.clearOnDown) {
+    ps.points = [];
+    clearCanvas(canvas);
+  } else if (ps.points.length > 0 && ps.points[ps.points.length - 1] !== null) {
+    ps.points.push(null);
+  }
 
-  // Hide the drawing hint once the player starts.
   const hint = $id(`hint${player.id}`);
   if (hint) hint.classList.add('hint--hidden');
 
   const pt = eventToCanvasPoint(e, canvas, player.rotated);
-  playerState[player.id].points.push(pt);
+  ps.currentStroke.push(pt);
+  ps.points.push(pt);
 }
 
 function onMove(e, canvas, player) {
-  if (gamePhase !== 'playing')                               return;
-  if (playerState[player.id].frozen)                        return;
-  if (playerState[player.id].activePointer !== e.pointerId) return;
+  if (gamePhase !== 'playing') return;
+  const ps = playerState[player.id];
+  if (ps.frozen) return;
+  if (ps.activePointer !== e.pointerId) return;
 
   e.preventDefault();
 
   const pt = eventToCanvasPoint(e, canvas, player.rotated);
-  playerState[player.id].points.push(pt);
+  const prev = ps.currentStroke[ps.currentStroke.length - 1];
+  ps.currentStroke.push(pt);
+  ps.points.push(pt);
 
-  drawLivePath(canvas, player);
+  const ctx = canvas.getContext('2d');
+  ctx.beginPath();
+  ctx.strokeStyle = player.accentColor;
+  ctx.lineWidth = 3;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  if (prev) {
+    ctx.moveTo(prev.x, prev.y);
+    ctx.lineTo(pt.x, pt.y);
+  } else {
+    ctx.moveTo(pt.x, pt.y);
+    ctx.lineTo(pt.x + 0.1, pt.y + 0.1);
+  }
+  ctx.stroke();
 }
 
 function onUp(e, canvas, player) {
-  if (playerState[player.id].activePointer !== e.pointerId) return;
-  playerState[player.id].activePointer = null;
+  const ps = playerState[player.id];
+  if (ps.activePointer !== e.pointerId) return;
+  ps.activePointer = null;
+  ps.currentStroke = [];
 
-  if (gamePhase !== 'playing')     return;
-  if (playerState[player.id].frozen) return;
+  if (gamePhase !== 'playing' || ps.frozen) return;
 
-  const points = playerState[player.id].points;
-  if (points.length < MIN_POINTS) return; // ignore accidental taps
+  const points = compactPoints(ps.points);
+  if (points.length < MIN_POINTS) return;
 
-  const score = analyzeCircle(points);
-  if (score !== null) {
-    playerState[player.id].score = score;
-    renderCircleResult(canvas, player, points, score);
-    updateScoreDisplay(player.id, score);
-
-    // Enable freeze button on first valid score.
-    const btn = $id(`freeze${player.id}`);
-    if (btn && !playerState[player.id].frozen) btn.disabled = false;
-  } else {
-    // Not a valid circle – leave the messy stroke in a muted colour.
-    redrawPath(canvas, points, 'rgba(255,255,255,0.18)', 2);
+  const level = getLevel();
+  const score = level.analyzer(points);
+  if (score === null) {
+    updateScoreDisplay(player.id, null);
+    return;
   }
+
+  ps.score = score;
+  updateScoreDisplay(player.id, score);
+
+  renderShapeResult(canvas, ps.points, score, level);
+
+  const freezeBtn = $id(`freeze${player.id}`);
+  if (freezeBtn && !ps.frozen) freezeBtn.disabled = false;
 }
 
-/* ── Live stroke rendering (smooth) ── */
-function drawLivePath(canvas, player) {
-  const ctx    = canvas.getContext('2d');
-  const { w, h } = cssSize(canvas);
-  const points = playerState[player.id].points;
+function compactPoints(points) {
+  return points.filter(Boolean);
+}
 
+function clearCanvas(canvas) {
+  const ctx = canvas.getContext('2d');
+  const { w, h } = cssSize(canvas);
   ctx.clearRect(0, 0, w, h);
+}
+
+function redrawPlayerCanvas(playerId) {
+  const canvas = $id(`canvas${playerId}`);
+  if (!canvas) return;
+  const ps = playerState[playerId];
+  clearCanvas(canvas);
+
+  const points = compactPoints(ps.points);
+  if (points.length < 2) return;
+  if (ps.score !== null) renderShapeResult(canvas, ps.points, ps.score, getLevel());
+  else redrawPath(canvas, ps.points, '#ffffff66', 2.5);
+}
+
+function redrawPath(canvas, pointsWithBreaks, color, lineWidth) {
+  const ctx = canvas.getContext('2d');
+  const points = pointsWithBreaks;
+  let prev = null;
+
+  ctx.beginPath();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = lineWidth;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  points.forEach((p) => {
+    if (!p) {
+      prev = null;
+      return;
+    }
+    if (!prev) ctx.moveTo(p.x, p.y);
+    else ctx.lineTo(p.x, p.y);
+    prev = p;
+  });
+
+  ctx.stroke();
+}
+
+function renderShapeResult(canvas, pointsWithBreaks, score, level) {
+  const ctx = canvas.getContext('2d');
+  const { w, h } = cssSize(canvas);
+  ctx.clearRect(0, 0, w, h);
+  const points = compactPoints(pointsWithBreaks);
   if (points.length < 2) return;
 
-  ctx.beginPath();
-  ctx.strokeStyle = player.accentColor;
-  ctx.lineWidth   = 3;
-  ctx.lineCap     = 'round';
-  ctx.lineJoin    = 'round';
-
-  ctx.moveTo(points[0].x, points[0].y);
-
-  // Smooth quadratic curves through midpoints.
-  for (let i = 1; i < points.length - 1; i++) {
-    const mx = (points[i].x + points[i + 1].x) / 2;
-    const my = (points[i].y + points[i + 1].y) / 2;
-    ctx.quadraticCurveTo(points[i].x, points[i].y, mx, my);
-  }
-  ctx.lineTo(points[points.length - 1].x, points[points.length - 1].y);
-  ctx.stroke();
-}
-
-/**
- * Draw the completed-circle result: the player's path coloured by quality,
- * plus a faint dashed ideal-circle overlay.
- */
-function renderCircleResult(canvas, player, points, score) {
-  const ctx    = canvas.getContext('2d');
-  const { w, h } = cssSize(canvas);
-  ctx.clearRect(0, 0, w, h);
-
   const strokeColor = qualityColor(score);
+  redrawPath(canvas, pointsWithBreaks, strokeColor, 3.5);
 
-  // Player's drawn path.
+  const metrics = analyzeShapeMetrics(points);
+  if (!metrics) return;
+
   ctx.beginPath();
-  ctx.strokeStyle = strokeColor;
-  ctx.lineWidth   = 3.5;
-  ctx.lineCap     = 'round';
-  ctx.lineJoin    = 'round';
-  ctx.shadowColor = strokeColor;
-  ctx.shadowBlur  = 12;
-
-  ctx.moveTo(points[0].x, points[0].y);
-  for (let i = 1; i < points.length - 1; i++) {
-    const mx = (points[i].x + points[i + 1].x) / 2;
-    const my = (points[i].y + points[i + 1].y) / 2;
-    ctx.quadraticCurveTo(points[i].x, points[i].y, mx, my);
+  if (level.shape === 'circle') {
+    ctx.arc(metrics.cx, metrics.cy, metrics.avgR, 0, Math.PI * 2);
+  } else {
+    const sides = level.sides;
+    const orientation = estimatePolygonOrientation(points, sides);
+    const radius = metrics.maxR * 0.95;
+    for (let i = 0; i <= sides; i++) {
+      const angle = orientation + (i * 2 * Math.PI) / sides;
+      const x = metrics.cx + Math.cos(angle) * radius;
+      const y = metrics.cy + Math.sin(angle) * radius;
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
   }
-  ctx.lineTo(points[points.length - 1].x, points[points.length - 1].y);
-  ctx.stroke();
-  ctx.shadowBlur = 0;
-
-  // Ideal circle overlay (centroid + average radius).
-  const cx   = points.reduce((s, p) => s + p.x, 0) / points.length;
-  const cy   = points.reduce((s, p) => s + p.y, 0) / points.length;
-  const avgR = points.reduce((s, p) => s + Math.hypot(p.x - cx, p.y - cy), 0) / points.length;
-
-  ctx.beginPath();
-  ctx.arc(cx, cy, avgR, 0, Math.PI * 2);
-  ctx.strokeStyle = 'rgba(255,255,255,0.14)';
-  ctx.lineWidth   = 1.5;
+  ctx.strokeStyle = 'rgba(255,255,255,0.18)';
+  ctx.lineWidth = 1.4;
   ctx.setLineDash([5, 5]);
   ctx.stroke();
   ctx.setLineDash([]);
 }
 
-/** Redraw a path in a single uniform colour (used for invalid strokes). */
-function redrawPath(canvas, points, color, lineWidth) {
-  const ctx    = canvas.getContext('2d');
-  const { w, h } = cssSize(canvas);
-  ctx.clearRect(0, 0, w, h);
-  if (points.length < 2) return;
-
-  ctx.beginPath();
-  ctx.strokeStyle = color;
-  ctx.lineWidth   = lineWidth;
-  ctx.lineCap     = 'round';
-  ctx.lineJoin    = 'round';
-  ctx.moveTo(points[0].x, points[0].y);
-  for (let i = 1; i < points.length; i++) ctx.lineTo(points[i].x, points[i].y);
-  ctx.stroke();
+function qualityColor(score) {
+  if (score >= 80) return '#4ade80';
+  if (score >= 50) return '#fbbf24';
+  return '#f87171';
 }
 
-/* ═══════════════════════════════════════════════════════════════════════════
-   CIRCLE QUALITY ANALYSIS
-═══════════════════════════════════════════════════════════════════════════ */
-
-/**
- * Analyse an array of {x,y} points and return a circle-quality score
- * between 0 and 100, or null if the path does not look like a closed circle.
- *
- * Scoring components:
- *   · Radial consistency  (55 %) – how uniform the radii are
- *   · Closure             (20 %) – how close start and end points are
- *   · Aspect ratio        (10 %) – how square the bounding box is
- *   · Angular coverage    (15 %) – whether the full 360° was swept
- */
-function analyzeCircle(points) {
+function analyzeShapeMetrics(points) {
   if (points.length < MIN_POINTS) return null;
 
-  // Centroid
   const cx = points.reduce((s, p) => s + p.x, 0) / points.length;
   const cy = points.reduce((s, p) => s + p.y, 0) / points.length;
-
-  // Radii from centroid
   const radii = points.map((p) => Math.hypot(p.x - cx, p.y - cy));
-  const avgR  = radii.reduce((s, r) => s + r, 0) / radii.length;
+  const avgR = radii.reduce((s, r) => s + r, 0) / radii.length;
+  const maxR = Math.max(...radii);
+  if (avgR < MIN_RADIUS_CSS) return null;
 
-  if (avgR < MIN_RADIUS_CSS) return null; // circle too tiny
+  const variance = radii.reduce((s, r) => s + (r - avgR) ** 2, 0) / radii.length;
+  const stdR = Math.sqrt(variance);
 
-  // Radial consistency score
-  const variance   = radii.reduce((s, r) => s + (r - avgR) ** 2, 0) / radii.length;
-  const stdR       = Math.sqrt(variance);
-  const radialScore = Math.max(0, 1 - stdR / avgR);
-
-  // Closure score
-  const first   = points[0];
-  const last    = points[points.length - 1];
+  const first = points[0];
+  const last = points[points.length - 1];
   const closureGap = Math.hypot(first.x - last.x, first.y - last.y);
+  if (closureGap > avgR * MAX_CLOSURE_R) return null;
 
-  if (closureGap > avgR * MAX_CLOSURE_R) return null; // path is open, not a circle
-
-  const closureScore = Math.max(0, 1 - closureGap / (avgR * 1.4));
-
-  // Aspect ratio score (bounding box should be roughly square)
-  const xs = points.map((p) => p.x);
-  const ys = points.map((p) => p.y);
-  const bw = Math.max(...xs) - Math.min(...xs);
-  const bh = Math.max(...ys) - Math.min(...ys);
-  const aspectScore = bw > 0 && bh > 0 ? Math.min(bw, bh) / Math.max(bw, bh) : 0;
-
-  // Angular coverage score (full 360° should be drawn)
   const angles = points.map((p) => Math.atan2(p.y - cy, p.x - cx));
   const sorted = [...angles].sort((a, b) => a - b);
   let maxGap = 0;
   for (let i = 1; i < sorted.length; i++) {
     maxGap = Math.max(maxGap, sorted[i] - sorted[i - 1]);
   }
-  // Wrap-around gap between last and first angle
   maxGap = Math.max(maxGap, sorted[0] + 2 * Math.PI - sorted[sorted.length - 1]);
-
   const coverageScore = Math.max(0, 1 - Math.max(0, maxGap - Math.PI / 3) / (Math.PI / 2));
 
-  if (coverageScore < 0.25) return null; // did not sweep a full circle
+  const xs = points.map((p) => p.x);
+  const ys = points.map((p) => p.y);
+  const bw = Math.max(...xs) - Math.min(...xs);
+  const bh = Math.max(...ys) - Math.min(...ys);
 
-  const raw = radialScore * 0.55 + closureScore * 0.20 + aspectScore * 0.10 + coverageScore * 0.15;
+  return {
+    cx,
+    cy,
+    avgR,
+    maxR,
+    stdR,
+    closureGap,
+    coverageScore,
+    aspectScore: bw > 0 && bh > 0 ? Math.min(bw, bh) / Math.max(bw, bh) : 0,
+  };
+}
+
+function analyzeCircle(points) {
+  const m = analyzeShapeMetrics(points);
+  if (!m) return null;
+
+  const radialScore = Math.max(0, 1 - m.stdR / m.avgR);
+  const closureScore = Math.max(0, 1 - m.closureGap / (m.avgR * 1.4));
+  if (m.coverageScore < 0.25) return null;
+
+  const raw = radialScore * 0.55 + closureScore * 0.20 + m.aspectScore * 0.10 + m.coverageScore * 0.15;
   return Math.round(Math.max(0, Math.min(1, raw)) * 100);
 }
 
-/* ── Score colour helper ── */
-function qualityColor(score) {
-  if (score >= 80) return '#4ade80'; // green
-  if (score >= 50) return '#fbbf24'; // amber
-  return '#f87171';                  // red
+function analyzeRegularPolygon(points, sides) {
+  const m = analyzeShapeMetrics(points);
+  if (!m || m.coverageScore < 0.25) return null;
+
+  const harmonic = computeHarmonicSignal(points, m.cx, m.cy, m.avgR, sides);
+  if (!harmonic) return null;
+
+  const closureScore = Math.max(0, 1 - m.closureGap / (m.avgR * 1.6));
+  const cornerScore = clamp((m.stdR / m.avgR - 0.07) / 0.24, 0, 1);
+  const aspectBonus = sides === 4 ? m.aspectScore : 1;
+
+  const raw =
+    harmonic.signal * 0.38 +
+    cornerScore * 0.24 +
+    closureScore * 0.18 +
+    m.coverageScore * 0.12 +
+    aspectBonus * 0.08;
+
+  if (harmonic.signal < 0.14) return null;
+  return Math.round(Math.max(0, Math.min(1, raw)) * 100);
 }
 
-/* ═══════════════════════════════════════════════════════════════════════════
-   UI UPDATES
-═══════════════════════════════════════════════════════════════════════════ */
+/**
+ * Approximates how strongly a drawing matches a regular n-gon by checking
+ * whether radial distance changes contain a dominant harmonic at `targetK`.
+ * Returns a normalized `signal` value between 0 and 1.
+ */
+function computeHarmonicSignal(points, cx, cy, avgR, targetK) {
+  if (avgR <= HARMONIC_EPSILON) return { signal: 0 };
+  const bins = HARMONIC_ANALYSIS_BINS;
+  const sums = Array.from({ length: bins }, () => ({ value: 0, count: 0 }));
 
-function updateScoreDisplay(playerId, score) {
-  const el = $id(`score${playerId}`);
-  if (!el) return;
-  el.textContent = `${score} %`;
-  el.dataset.quality = score >= 80 ? 'high' : score >= 50 ? 'mid' : 'low';
+  points.forEach((p) => {
+    const angle = normalizeAngle(Math.atan2(p.y - cy, p.x - cx));
+    const idx = Math.min(bins - 1, Math.floor((angle / (2 * Math.PI)) * bins));
+    const r = Math.hypot(p.x - cx, p.y - cy);
+    sums[idx].value += r;
+    sums[idx].count += 1;
+  });
+
+  const rs = sums.map((bin) => (bin.count ? bin.value / bin.count : avgR));
+  const amps = {};
+
+  for (let k = 1; k <= 8; k++) {
+    let c = 0;
+    let s = 0;
+    for (let i = 0; i < bins; i++) {
+      const theta = (i / bins) * 2 * Math.PI;
+      const dev = (rs[i] - avgR) / Math.max(HARMONIC_EPSILON, avgR);
+      c += dev * Math.cos(k * theta);
+      s += dev * Math.sin(k * theta);
+    }
+    amps[k] = Math.hypot(c, s) / bins;
+  }
+
+  const target = amps[targetK] || 0;
+  let competitor = 0;
+  for (let k = 1; k <= 8; k++) {
+    if (k === targetK) continue;
+    competitor = Math.max(competitor, amps[k]);
+  }
+
+  return {
+    signal: target / (target + competitor + HARMONIC_EPSILON),
+  };
 }
 
-/* ═══════════════════════════════════════════════════════════════════════════
-   FREEZE
-═══════════════════════════════════════════════════════════════════════════ */
+function estimatePolygonOrientation(points, sides) {
+  const m = analyzeShapeMetrics(points);
+  if (!m) return -Math.PI / 2;
 
-function setupFreezeButtons() {
+  let c = 0;
+  let s = 0;
+  points.forEach((p) => {
+    const theta = Math.atan2(p.y - m.cy, p.x - m.cx);
+    c += Math.cos(sides * theta);
+    s += Math.sin(sides * theta);
+  });
+
+  return Math.atan2(s, c) / sides;
+}
+
+function normalizeAngle(a) {
+  let angle = a;
+  while (angle < 0) angle += 2 * Math.PI;
+  while (angle >= 2 * Math.PI) angle -= 2 * Math.PI;
+  return angle;
+}
+
+function clamp(v, min, max) {
+  return Math.max(min, Math.min(max, v));
+}
+
+function setupPlayerButtons() {
   PLAYERS.forEach(({ id }) => {
     $id(`freeze${id}`)?.addEventListener('click', () => freezePlayer(id));
+    $id(`clear${id}`)?.addEventListener('click', () => clearPlayerDrawing(id));
   });
+}
+
+function clearPlayerDrawing(id) {
+  if (gamePhase !== 'playing') return;
+  const ps = playerState[id];
+  if (ps.frozen) return;
+  ps.points = [];
+  ps.currentStroke = [];
+  ps.score = null;
+
+  const canvas = $id(`canvas${id}`);
+  if (canvas) clearCanvas(canvas);
+  updateScoreDisplay(id, null);
+
+  const freezeBtn = $id(`freeze${id}`);
+  if (freezeBtn) {
+    freezeBtn.disabled = true;
+    freezeBtn.classList.remove('freeze-btn--frozen');
+    freezeBtn.textContent = '❄ Einfrieren';
+  }
+
+  const hint = $id(`hint${id}`);
+  if (hint) hint.classList.remove('hint--hidden');
 }
 
 function freezePlayer(id) {
   const ps = playerState[id];
-  if (ps.frozen || ps.score === null) return;
+  if (ps.frozen || ps.score === null || gamePhase !== 'playing') return;
 
   ps.frozen = true;
-
   const btn = $id(`freeze${id}`);
-  if (btn) {
-    btn.textContent = '❄ Eingefroren';
-    btn.disabled    = true;
-    btn.classList.add('freeze-btn--frozen');
-  }
+  if (!btn) return;
+  btn.textContent = '❄ Eingefroren';
+  btn.disabled = true;
+  btn.classList.add('freeze-btn--frozen');
 
   const canvas = $id(`canvas${id}`);
   if (canvas) canvas.classList.add('canvas--frozen');
 }
 
-/* ═══════════════════════════════════════════════════════════════════════════
-   COUNTDOWN
-═══════════════════════════════════════════════════════════════════════════ */
+function updateScoreDisplay(playerId, score) {
+  const el = $id(`score${playerId}`);
+  if (!el) return;
+  if (score === null || Number.isNaN(score)) {
+    el.textContent = '–';
+    delete el.dataset.quality;
+    return;
+  }
 
-function startCountdown() {
-  const overlay = $id('countdownOverlay');
-  const numEl   = $id('cdNumber');
-  let count     = COUNTDOWN_FROM;
+  el.textContent = `${score} %`;
+  el.dataset.quality = score >= 80 ? 'high' : score >= 50 ? 'mid' : 'low';
+}
 
-  const animate = () => {
-    // Re-trigger the pop animation on each tick.
-    if (numEl) {
-      numEl.classList.remove('cd-number--go');
-      // Force reflow so the animation restarts.
-      void numEl.offsetWidth; // eslint-disable-line no-void
-      numEl.textContent = count;
+function applyLevelUI() {
+  const level = getLevel();
+  const title = `${currentLevelIndex + 1}/${LEVELS.length} · ${level.name}`;
+  const labelEl = $id('cmLabel');
+  if (labelEl) labelEl.textContent = title;
+
+  PLAYERS.forEach(({ id }) => {
+    const ps = playerState[id];
+    ps.score = null;
+    ps.frozen = false;
+    ps.activePointer = null;
+    ps.points = [];
+    ps.currentStroke = [];
+
+    updateScoreDisplay(id, null);
+
+    const hint = $id(`hint${id}`);
+    if (hint) {
+      hint.textContent = level.hint;
+      hint.classList.remove('hint--hidden');
     }
 
-    if (count === 3) window.TaurusAudio?.playKey('circle-master', 'countdown_3');
-    if (count === 2) window.TaurusAudio?.playKey('circle-master', 'countdown_2');
-    if (count === 1) window.TaurusAudio?.playKey('circle-master', 'countdown_1');
+    const canvas = $id(`canvas${id}`);
+    if (canvas) {
+      canvas.classList.remove('canvas--frozen');
+      clearCanvas(canvas);
+    }
+
+    const freezeBtn = $id(`freeze${id}`);
+    if (freezeBtn) {
+      freezeBtn.textContent = '❄ Einfrieren';
+      freezeBtn.classList.remove('freeze-btn--frozen');
+      freezeBtn.disabled = true;
+    }
+
+    const clearBtn = $id(`clear${id}`);
+    if (clearBtn) {
+      clearBtn.hidden = !!level.clearOnDown;
+      clearBtn.disabled = level.clearOnDown;
+    }
+  });
+}
+
+function startCountdown() {
+  gamePhase = 'countdown';
+  const level = getLevel();
+  const overlay = $id('countdownOverlay');
+  const numEl = $id('cdNumber');
+  const title = $id('cdTitle');
+  const subtitle = $id('cdSubtitle');
+
+  if (title) title.textContent = level.name;
+  if (subtitle) subtitle.textContent = level.subtitle;
+
+  let count = COUNTDOWN_FROM;
+  overlay.hidden = false;
+  overlay.classList.remove('overlay--hidden');
+
+  const animate = () => {
+    if (!numEl) return;
+    numEl.classList.remove('cd-number--go');
+    void numEl.offsetWidth;
+    numEl.textContent = count;
   };
 
   animate();
@@ -432,12 +606,11 @@ function startCountdown() {
         void numEl.offsetWidth;
         numEl.textContent = 'LOS!';
       }
-      window.TaurusAudio?.playKey('circle-master', 'countdown_go');
       setTimeout(() => {
-        if (overlay) overlay.classList.add('overlay--hidden');
+        overlay.classList.add('overlay--hidden');
         setTimeout(() => {
-          if (overlay) overlay.hidden = true;
-          startGame();
+          overlay.hidden = true;
+          startLevel();
         }, 420);
       }, 750);
     } else {
@@ -449,21 +622,22 @@ function startCountdown() {
   setTimeout(tick, 1000);
 }
 
-/* ═══════════════════════════════════════════════════════════════════════════
-   GAME TIMER
-═══════════════════════════════════════════════════════════════════════════ */
-
-function startGame() {
+function startLevel() {
   gamePhase = 'playing';
-  timeLeft  = GAME_DURATION;
+  timeLeft = GAME_DURATION;
   renderTimer();
+
+  PLAYERS.forEach(({ id }) => {
+    const clearBtn = $id(`clear${id}`);
+    if (clearBtn && !clearBtn.hidden) clearBtn.disabled = false;
+  });
 
   timerHandle = setInterval(() => {
     timeLeft--;
     renderTimer();
     if (timeLeft <= 0) {
       clearInterval(timerHandle);
-      endGame();
+      endLevel();
     }
   }, 1000);
 }
@@ -473,55 +647,112 @@ function renderTimer() {
   if (!el) return;
   el.textContent = timeLeft;
   if (timeLeft <= 10) el.classList.add('cm-timer--urgent');
-  else                el.classList.remove('cm-timer--urgent');
+  else el.classList.remove('cm-timer--urgent');
 }
 
-/* ═══════════════════════════════════════════════════════════════════════════
-   GAME END & RESULTS
-═══════════════════════════════════════════════════════════════════════════ */
+function endLevel() {
+  gamePhase = 'ready';
 
-function endGame() {
-  gamePhase = 'finished';
-  window.TaurusAudio?.playKey('circle-master', 'game_end');
-
-  // Disable all drawing / freeze buttons.
   PLAYERS.forEach(({ id }) => {
-    const btn = $id(`freeze${id}`);
-    if (btn && !playerState[id].frozen) btn.disabled = true;
+    levelResults[getLevel().key][id] = playerState[id].score;
+
+    const freezeBtn = $id(`freeze${id}`);
+    if (freezeBtn) freezeBtn.disabled = true;
+    const clearBtn = $id(`clear${id}`);
+    if (clearBtn) clearBtn.disabled = true;
   });
 
-  // Update centre to show "Ende".
   const timerEl = $id('cmTimer');
   const labelEl = $id('cmLabel');
-  if (timerEl) { timerEl.textContent = '0'; timerEl.classList.add('cm-timer--urgent'); }
+  if (timerEl) {
+    timerEl.textContent = '0';
+    timerEl.classList.add('cm-timer--urgent');
+  }
   if (labelEl) labelEl.textContent = 'Zeit um!';
 
-  setTimeout(showResults, 1200);
+  if (currentLevelIndex >= LEVELS.length - 1) {
+    setTimeout(showResults, 1000);
+    return;
+  }
+
+  setTimeout(showReadyOverlay, 700);
+}
+
+function showReadyOverlay() {
+  const overlay = $id('readyOverlay');
+  const grid = $id('readyGrid');
+  const title = $id('readyTitle');
+  const subtitle = $id('readySubtitle');
+  const nextLevel = LEVELS[currentLevelIndex + 1];
+  if (!overlay || !grid || !nextLevel) return;
+
+  const readyState = {};
+  PLAYERS.forEach(({ id }) => { readyState[id] = false; });
+
+  if (title) title.textContent = `Bereit für ${nextLevel.name}?`;
+  if (subtitle) subtitle.textContent = 'Jeder tippt auf „Bereit“, dann startet das nächste Level.';
+
+  grid.innerHTML = '';
+  PLAYERS.forEach(({ id, accentColor }) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'ready-btn';
+    btn.textContent = `Spieler ${id} · Bereit`;
+    btn.style.borderColor = `${accentColor}55`;
+
+    btn.addEventListener('click', () => {
+      if (readyState[id]) return;
+      readyState[id] = true;
+      btn.classList.add('ready-btn--done');
+      btn.textContent = `Spieler ${id} · ✓`;
+
+      const allReady = PLAYERS.every((p) => readyState[p.id]);
+      if (!allReady) return;
+
+      overlay.hidden = true;
+      currentLevelIndex += 1;
+      applyLevelUI();
+      startCountdown();
+    });
+
+    grid.appendChild(btn);
+  });
+
+  overlay.hidden = false;
 }
 
 function showResults() {
+  gamePhase = 'finished';
   const overlay = $id('resultsOverlay');
-  const grid    = $id('resultsGrid');
+  const grid = $id('resultsGrid');
   if (!overlay || !grid) return;
-  window.TaurusAudio?.playKey('circle-master', 'results');
 
-  // Sort by score descending; null scores sort to the bottom.
-  const ranked = PLAYERS.map((p) => ({
-    id:    p.id,
-    color: p.accentColor,
-    score: playerState[p.id].score,
-  })).sort((a, b) => (b.score ?? -1) - (a.score ?? -1));
+  const ranked = PLAYERS.map((p) => {
+    const byLevel = LEVELS.map((level) => levelResults[level.key][p.id]);
+    const values = byLevel.filter((v) => typeof v === 'number');
+    const avg = values.length ? Math.round(values.reduce((a, b) => a + b, 0) / values.length) : null;
+    return {
+      id: p.id,
+      color: p.accentColor,
+      byLevel,
+      avg,
+    };
+  }).sort((a, b) => (b.avg ?? -1) - (a.avg ?? -1));
 
   const medals = ['🥇', '🥈', '🥉', '4.'];
 
-  grid.innerHTML = ranked.map((p, i) => {
-    const isWinner  = i === 0 && p.score !== null;
-    const scoreText = p.score !== null ? `${p.score} %` : '–';
+  grid.innerHTML = ranked.map((p, idx) => {
+    const isWinner = idx === 0 && p.avg !== null;
+    const scoreText = p.avg !== null ? `${p.avg} %` : '–';
+    const levelText = LEVELS
+      .map((level, i) => `${i + 1}: ${p.byLevel[i] !== null ? `${p.byLevel[i]}%` : '–'}`)
+      .join(' · ');
 
     return `
       <div class="result-item ${isWinner ? 'result-item--winner' : ''}">
-        <div class="result-rank">${medals[i]}</div>
+        <div class="result-rank">${medals[idx]}</div>
         <div class="result-name" style="color:${p.color}">Spieler ${p.id}</div>
+        <div class="result-levels">${levelText}</div>
         <div class="result-score">${scoreText}</div>
         ${isWinner ? '<div class="result-badge">Gewinner!</div>' : ''}
       </div>`;

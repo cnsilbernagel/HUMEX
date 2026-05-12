@@ -27,7 +27,8 @@ body.taurus-players-2 .cm-layout .cm-center {
 /* 3-player apps with center area: keep center, remove zone4 */
 body.taurus-players-3 .kc-layout,
 body.taurus-players-3 .pc-layout,
-body.taurus-players-3 .cm-layout {
+body.taurus-players-3 .cm-layout,
+body.taurus-players-3 .ks-layout {
   grid-template-areas:
     ".      .       zone3"
     ".      center  ."
@@ -36,7 +37,8 @@ body.taurus-players-3 .cm-layout {
 
 /* 2-player apps with center area */
 body.taurus-players-2 .kc-layout,
-body.taurus-players-2 .pc-layout {
+body.taurus-players-2 .pc-layout,
+body.taurus-players-2 .ks-layout {
   grid-template-columns: 1fr 300px 1fr;
   grid-template-rows: 1fr;
   grid-template-areas: "zone2 center zone1";

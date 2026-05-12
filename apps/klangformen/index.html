@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>Klangformen – TAURUS</title>
+  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="../../shared/taurus-runtime.css" />
+</head>
+<body>
+  <div class="ks-layout">
+    <section class="zone zone--4" id="zone4">
+      <div class="zone__header">
+        <div class="zone__info"><span class="zone__num">4</span><h2 class="zone__title">Spieler 4</h2></div>
+        <div class="zone__controls">
+          <button class="zone-btn zone-btn--clear" id="clear4" type="button">🧽 Löschen</button>
+          <button class="zone-btn zone-btn--submit" id="submit4" type="button">✅ Einreichen</button>
+        </div>
+      </div>
+      <div class="zone__canvas-wrap"><canvas class="draw-canvas" id="canvas4"></canvas><p class="zone__status" id="status4">Zeichne frei und reiche dann ein.</p></div>
+    </section>
+
+    <section class="zone zone--3" id="zone3">
+      <div class="zone__header">
+        <div class="zone__info"><span class="zone__num">3</span><h2 class="zone__title">Spieler 3</h2></div>
+        <div class="zone__controls">
+          <button class="zone-btn zone-btn--clear" id="clear3" type="button">🧽 Löschen</button>
+          <button class="zone-btn zone-btn--submit" id="submit3" type="button">✅ Einreichen</button>
+        </div>
+      </div>
+      <div class="zone__canvas-wrap"><canvas class="draw-canvas" id="canvas3"></canvas><p class="zone__status" id="status3">Zeichne frei und reiche dann ein.</p></div>
+    </section>
+
+    <section class="zone zone--2" id="zone2">
+      <div class="zone__header">
+        <div class="zone__info"><span class="zone__num">2</span><h2 class="zone__title">Spieler 2</h2></div>
+        <div class="zone__controls">
+          <button class="zone-btn zone-btn--clear" id="clear2" type="button">🧽 Löschen</button>
+          <button class="zone-btn zone-btn--submit" id="submit2" type="button">✅ Einreichen</button>
+        </div>
+      </div>
+      <div class="zone__canvas-wrap"><canvas class="draw-canvas" id="canvas2"></canvas><p class="zone__status" id="status2">Zeichne frei und reiche dann ein.</p></div>
+    </section>
+
+    <section class="zone zone--1" id="zone1">
+      <div class="zone__header">
+        <div class="zone__info"><span class="zone__num">1</span><h2 class="zone__title">Spieler 1</h2></div>
+        <div class="zone__controls">
+          <button class="zone-btn zone-btn--clear" id="clear1" type="button">🧽 Löschen</button>
+          <button class="zone-btn zone-btn--submit" id="submit1" type="button">✅ Einreichen</button>
+        </div>
+      </div>
+      <div class="zone__canvas-wrap"><canvas class="draw-canvas" id="canvas1"></canvas><p class="zone__status" id="status1">Zeichne frei und reiche dann ein.</p></div>
+    </section>
+
+    <div class="ks-center" id="ksCenter">
+      <div class="ks-level" id="ksLevel">Runde 1 / 2</div>
+      <div class="ks-word" id="ksWord">Maluma</div>
+      <p class="ks-text" id="ksText">Zeichnet das Wort so, wie es sich für euch anhört.</p>
+    </div>
+  </div>
+
+  <div class="overlay" id="discussionOverlay" hidden aria-modal="true" role="dialog" aria-labelledby="discussionTitle">
+    <div class="overlay-card">
+      <h2 id="discussionTitle">Diskussion</h2>
+      <p id="discussionText">Sprecht darüber, warum ihr eure Form so gezeichnet habt.</p>
+      <button class="overlay-btn" id="nextBtn" type="button">Weiter</button>
+    </div>
+  </div>
+
+  <a href="../../" class="back-btn" aria-label="Zurück zum Startbildschirm">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" width="20" height="20" aria-hidden="true">
+      <path d="M10.707 2.293a1 1 0 00-1.414 0l-7 7a1 1 0 001.414 1.414L4 10.414V17a1 1 0 001 1h2a1 1 0 001-1v-2a1 1 0 011-1h2a1 1 0 011 1v2a1 1 0 001 1h2a1 1 0 001-1v-6.586l.293.293a1 1 0 001.414-1.414l-7-7z"/>
+    </svg>
+  </a>
+
+  <script src="../../config/taurus-audio-config.js"></script>
+  <script src="../../shared/taurus-runtime.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>
