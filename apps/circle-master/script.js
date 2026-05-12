@@ -5,7 +5,7 @@ const COUNTDOWN_FROM = 3;
 const MIN_POINTS = 28;
 const MIN_RADIUS_CSS = 22;
 const MAX_CLOSURE_R = 2.2;
-// 72 bins = 5° resolution across 360°, good tradeoff between precision and stability for freehand input.
+// 72 bins = 5° resolution across 360°, good trade-off between precision and stability for freehand input.
 const HARMONIC_ANALYSIS_BINS = 72;
 const HARMONIC_EPSILON = 1e-6;
 
@@ -533,7 +533,7 @@ function updateScoreDisplay(playerId, score) {
 
 function applyLevelUI() {
   const level = getLevel();
-  const title = `${currentLevelIndex + 1}/3 · ${level.name}`;
+  const title = `${currentLevelIndex + 1}/${LEVELS.length} · ${level.name}`;
   const labelEl = $id('cmLabel');
   if (labelEl) labelEl.textContent = title;
 

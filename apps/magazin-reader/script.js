@@ -592,6 +592,7 @@ function wireFlipArea(zoneNum) {
     const z = zones[zoneNum];
     if (!z.gesture || z.activePointers.size < 2) return;
     const pointers = Array.from(z.activePointers.values());
+    if (pointers.length < 2) return;
     const p1 = pointers[0];
     const p2 = pointers[1];
 
