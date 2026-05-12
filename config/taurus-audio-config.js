@@ -44,5 +44,10 @@ window.TAURUS_AUDIO_CONFIG = {
       open_magazine: null,
       close_magazine: null,
     },
+    klangformen: {
+      intro: null,
+      round_submit: null,
+      discussion: null,
+    },
   },
 };

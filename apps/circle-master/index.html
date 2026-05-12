@@ -31,6 +31,7 @@
         </div>
         <div class="zone__controls">
           <span class="zone__score" id="score4">–</span>
+          <button class="clear-btn" id="clear4" type="button" disabled>🧽 Löschen</button>
           <button class="freeze-btn" id="freeze4" disabled>❄ Einfrieren</button>
         </div>
       </div>
@@ -49,6 +50,7 @@
         </div>
         <div class="zone__controls">
           <span class="zone__score" id="score3">–</span>
+          <button class="clear-btn" id="clear3" type="button" disabled>🧽 Löschen</button>
           <button class="freeze-btn" id="freeze3" disabled>❄ Einfrieren</button>
         </div>
       </div>
@@ -67,6 +69,7 @@
         </div>
         <div class="zone__controls">
           <span class="zone__score" id="score2">–</span>
+          <button class="clear-btn" id="clear2" type="button" disabled>🧽 Löschen</button>
           <button class="freeze-btn" id="freeze2" disabled>❄ Einfrieren</button>
         </div>
       </div>
@@ -85,6 +88,7 @@
         </div>
         <div class="zone__controls">
           <span class="zone__score" id="score1">–</span>
+          <button class="clear-btn" id="clear1" type="button" disabled>🧽 Löschen</button>
           <button class="freeze-btn" id="freeze1" disabled>❄ Einfrieren</button>
         </div>
       </div>
@@ -105,9 +109,18 @@
   <!-- ── Countdown Overlay ────────────────────────────────────────────── -->
   <div class="overlay" id="countdownOverlay" aria-live="assertive">
     <div class="countdown-content">
-      <div class="cd-title">Kreis-Meister</div>
-      <p class="cd-subtitle">Zeichne in 90 Sekunden den perfekten Kreis!</p>
+      <div class="cd-title" id="cdTitle">Kreis-Meister</div>
+      <p class="cd-subtitle" id="cdSubtitle">Zeichne in 90 Sekunden den perfekten Kreis!</p>
       <div class="cd-number" id="cdNumber">3</div>
+    </div>
+  </div>
+
+  <!-- ── Ready Overlay ────────────────────────────────────────────────────── -->
+  <div class="overlay overlay--ready" id="readyOverlay" hidden aria-modal="true" role="dialog" aria-labelledby="readyTitle">
+    <div class="ready-card">
+      <h2 class="ready-title" id="readyTitle">Alle bereit?</h2>
+      <p class="ready-subtitle" id="readySubtitle">Sobald alle bereit sind, startet das nächste Level.</p>
+      <div class="ready-grid" id="readyGrid"></div>
     </div>
   </div>
 

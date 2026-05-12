@@ -49,6 +49,8 @@ const TOUCH_BLOCK   = 600; /* ms to suppress synthetic click after pointerdown *
 const PDF_RENDER_QUALITY = 4;
 const PDF_MAX_CANVAS_PIXELS = 24_000_000;
 const RESIZE_RERENDER_DELAY = 180;
+const MIN_ZOOM = 1;
+const MAX_ZOOM = 4;
 
 /* ── Per-zone state ──────────────────────────────────────────────────────── */
 const zones = {};
@@ -59,8 +61,15 @@ const zones = {};
     spreads:       [],   /* array of spread descriptors built by buildSpreads() */
     totalPages:    0,
     isFlipping:    false,
+    zoomScale:     1,
+    panX:          0,
+    panY:          0,
+    activePointers: new Map(),
+    gesture:       null,
+    lastTapAt:     0,
     mode:          'library', /* 'library' | 'reading' */
     renderSerial:  0,         /* invalidates stale async renders per zone */
+    flipSerial:    0,
     lastAreaW:      0,
     lastAreaH:      0,
   };
@@ -80,6 +89,49 @@ let resizeTimer = null;
 
 function delay(ms) {
   return new Promise((r) => setTimeout(r, ms));
+}
+
+function clamp(value, min, max) {
+  return Math.max(min, Math.min(max, value));
+}
+
+function getFlipAreaRect(zoneNum) {
+  const area = document.getElementById(`flip-area-${zoneNum}`);
+  if (!area) return null;
+  const rect = area.getBoundingClientRect();
+  return { area, rect };
+}
+
+function clampPan(zoneNum, panX, panY, zoomScale = zones[zoneNum].zoomScale) {
+  const info = getFlipAreaRect(zoneNum);
+  if (!info) return { x: panX, y: panY };
+  const { rect } = info;
+  const overflowX = Math.max(0, (rect.width * zoomScale - rect.width) / 2);
+  const overflowY = Math.max(0, (rect.height * zoomScale - rect.height) / 2);
+  return {
+    x: clamp(panX, -overflowX, overflowX),
+    y: clamp(panY, -overflowY, overflowY),
+  };
+}
+
+function applyZoomTransform(zoneNum) {
+  const z = zones[zoneNum];
+  const pages = document.getElementById(`flip-pages-${zoneNum}`);
+  if (!pages) return;
+  const clampedPan = clampPan(zoneNum, z.panX, z.panY, z.zoomScale);
+  z.panX = clampedPan.x;
+  z.panY = clampedPan.y;
+  pages.style.transform = `translate(${z.panX}px, ${z.panY}px) scale(${z.zoomScale})`;
+}
+
+function resetZoom(zoneNum) {
+  const z = zones[zoneNum];
+  z.zoomScale = 1;
+  z.panX = 0;
+  z.panY = 0;
+  z.gesture = null;
+  z.activePointers.clear();
+  applyZoomTransform(zoneNum);
 }
 
 /**
@@ -274,6 +326,7 @@ function buildZone(n) {
 
   /* Wire flip-area for swipe and tap navigation */
   wireFlipArea(n);
+  applyZoomTransform(n);
 }
 
 /* ── Library fill ────────────────────────────────────────────────────────── */
@@ -340,6 +393,8 @@ async function openMagazine(zoneNum, mag) {
   z.totalPages    = 0;
   z.isFlipping    = false;
   z.renderSerial += 1;
+  z.flipSerial += 1;
+  resetZoom(zoneNum);
 
   try {
     const url    = `magazines/${mag.file}`;
@@ -364,6 +419,8 @@ function closeReader(zoneNum) {
   z.pdfDoc     = null;
   z.isFlipping = false;
   z.renderSerial += 1;
+  z.flipSerial += 1;
+  resetZoom(zoneNum);
 
   document.getElementById(`view-reader-${zoneNum}`).classList.add('zone__view--hidden');
   document.getElementById(`view-library-${zoneNum}`).classList.remove('zone__view--hidden');
@@ -432,6 +489,8 @@ async function renderSpread(zoneNum, spreadIdx) {
     const vpRight = pageRight.getViewport({ scale });
     await renderPdfPageToCanvas(pageRight, canvasRight, vpRight);
   }
+
+  applyZoomTransform(zoneNum);
 }
 
 function scheduleReaderRerender() {
@@ -475,11 +534,13 @@ function updatePageCounter(zoneNum) {
 async function flipPage(zoneNum, direction) {
   const z = zones[zoneNum];
   if (z.isFlipping || !z.pdfDoc) return;
+  if (z.zoomScale > 1.01) return;
 
   const newSpread = z.currentSpread + (direction === 'next' ? 1 : -1);
   if (newSpread < 0 || newSpread >= z.spreads.length) return;
 
   z.isFlipping = true;
+  const flipToken = ++z.flipSerial;
 
   const wrapper  = document.getElementById(`flip-wrapper-${zoneNum}`);
   const outClass = `flip-wrapper--out-${direction}`;
@@ -489,11 +550,22 @@ async function flipPage(zoneNum, direction) {
   wrapper.classList.add(outClass);
   await delay(FLIP_HALF_MS);
   wrapper.classList.remove(outClass);
+  if (flipToken !== z.flipSerial) {
+    z.isFlipping = false;
+    return;
+  }
 
   /* Swap content at the invisible midpoint */
   z.currentSpread = newSpread;
   updatePageCounter(zoneNum);
+  wrapper.style.visibility = 'hidden';
   await renderSpread(zoneNum, newSpread);
+  if (flipToken !== z.flipSerial) {
+    wrapper.style.visibility = '';
+    z.isFlipping = false;
+    return;
+  }
+  wrapper.style.visibility = '';
 
   if (z.mode !== 'reading' || z.currentSpread !== newSpread) {
     z.isFlipping = false;
@@ -514,37 +586,162 @@ function wireFlipArea(zoneNum) {
   const area = document.getElementById(`flip-area-${zoneNum}`);
   if (!area) return;
 
-  /* Track per-pointer start positions to distinguish swipe from tap */
   const starts = new Map();
 
+  const updatePinch = () => {
+    const z = zones[zoneNum];
+    if (!z.gesture || z.activePointers.size < 2) return;
+    const pointers = Array.from(z.activePointers.values());
+    const p1 = pointers[0];
+    const p2 = pointers[1];
+
+    const currentDistance = Math.hypot(p1.x - p2.x, p1.y - p2.y);
+    if (currentDistance <= 0) return;
+
+    const currentMidX = (p1.x + p2.x) / 2;
+    const currentMidY = (p1.y + p2.y) / 2;
+
+    const newScale = clamp(
+      z.gesture.startScale * (currentDistance / Math.max(1, z.gesture.startDistance)),
+      MIN_ZOOM,
+      MAX_ZOOM
+    );
+
+    const contentX = (z.gesture.startMidX - z.gesture.startPanX) / z.gesture.startScale;
+    const contentY = (z.gesture.startMidY - z.gesture.startPanY) / z.gesture.startScale;
+
+    z.zoomScale = newScale;
+    z.panX = currentMidX - contentX * newScale;
+    z.panY = currentMidY - contentY * newScale;
+    applyZoomTransform(zoneNum);
+  };
+
   area.addEventListener('pointerdown', (e) => {
-    starts.set(e.pointerId, { x: e.clientX, y: e.clientY });
-  });
+    const z = zones[zoneNum];
+    area.setPointerCapture(e.pointerId);
+    z.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    starts.set(e.pointerId, { x: e.clientX, y: e.clientY, t: performance.now() });
+
+    if (z.activePointers.size === 2) {
+      const pointers = Array.from(z.activePointers.values());
+      const p1 = pointers[0];
+      const p2 = pointers[1];
+      z.gesture = {
+        type: 'pinch',
+        startDistance: Math.hypot(p1.x - p2.x, p1.y - p2.y),
+        startScale: z.zoomScale,
+        startPanX: z.panX,
+        startPanY: z.panY,
+        startMidX: (p1.x + p2.x) / 2,
+        startMidY: (p1.y + p2.y) / 2,
+      };
+    } else if (z.zoomScale > 1 && z.activePointers.size === 1) {
+      z.gesture = {
+        type: 'pan',
+        pointerId: e.pointerId,
+        startX: e.clientX,
+        startY: e.clientY,
+        startPanX: z.panX,
+        startPanY: z.panY,
+      };
+    }
+  }, { passive: false });
+
+  area.addEventListener('pointermove', (e) => {
+    const z = zones[zoneNum];
+    if (!z.activePointers.has(e.pointerId)) return;
+    z.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    if (z.gesture?.type === 'pinch' && z.activePointers.size >= 2) {
+      e.preventDefault();
+      updatePinch();
+      return;
+    }
+
+    if (z.gesture?.type === 'pan' && z.gesture.pointerId === e.pointerId && z.zoomScale > 1) {
+      e.preventDefault();
+      z.panX = z.gesture.startPanX + (e.clientX - z.gesture.startX);
+      z.panY = z.gesture.startPanY + (e.clientY - z.gesture.startY);
+      applyZoomTransform(zoneNum);
+    }
+  }, { passive: false });
 
   area.addEventListener('pointerup', (e) => {
+    const z = zones[zoneNum];
     const start = starts.get(e.pointerId);
+    const hadGesture = !!z.gesture;
     starts.delete(e.pointerId);
-    if (!start) return;
+    z.activePointers.delete(e.pointerId);
+
+    if (z.activePointers.size >= 2) {
+      const pointers = Array.from(z.activePointers.values());
+      const p1 = pointers[0];
+      const p2 = pointers[1];
+      z.gesture = {
+        type: 'pinch',
+        startDistance: Math.hypot(p1.x - p2.x, p1.y - p2.y),
+        startScale: z.zoomScale,
+        startPanX: z.panX,
+        startPanY: z.panY,
+        startMidX: (p1.x + p2.x) / 2,
+        startMidY: (p1.y + p2.y) / 2,
+      };
+      return;
+    }
+
+    if (z.activePointers.size === 1 && z.zoomScale > 1) {
+      const [pointerId, p] = Array.from(z.activePointers.entries())[0];
+      z.gesture = {
+        type: 'pan',
+        pointerId,
+        startX: p.x,
+        startY: p.y,
+        startPanX: z.panX,
+        startPanY: z.panY,
+      };
+      return;
+    }
+
+    z.gesture = null;
+    if (!start || hadGesture) return;
 
     const dx = e.clientX - start.x;
     const dy = e.clientY - start.y;
+    const dt = performance.now() - start.t;
 
-    if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 30) {
-      /* Horizontal swipe */
+    if (z.zoomScale > 1.01) return;
+    if (z.isFlipping) return;
+
+    if (Math.abs(dx) > Math.abs(dy) && (Math.abs(dx) > 26 || (Math.abs(dx) > 16 && dt < 180))) {
       if (dx < 0) flipPage(zoneNum, 'next');
-      else        flipPage(zoneNum, 'prev');
-    } else if (Math.abs(dx) < 20 && Math.abs(dy) < 20) {
-      /* Short tap: left half = prev, right half = next */
+      else flipPage(zoneNum, 'prev');
+      return;
+    }
+
+    if (Math.abs(dx) < 18 && Math.abs(dy) < 18) {
+      const now = performance.now();
+      if (now - z.lastTapAt < 260) {
+        resetZoom(zoneNum);
+        z.lastTapAt = 0;
+        return;
+      }
+      z.lastTapAt = now;
       const rect = area.getBoundingClientRect();
       const tapX = e.clientX - rect.left;
       if (tapX < rect.width / 2) flipPage(zoneNum, 'prev');
-      else                       flipPage(zoneNum, 'next');
+      else flipPage(zoneNum, 'next');
     }
   });
 
-  /* Clean up if pointer leaves the element */
-  area.addEventListener('pointercancel', (e) => starts.delete(e.pointerId));
-  area.addEventListener('pointerleave',  (e) => starts.delete(e.pointerId));
+  const clearPointer = (e) => {
+    const z = zones[zoneNum];
+    starts.delete(e.pointerId);
+    z.activePointers.delete(e.pointerId);
+    if (!z.activePointers.size) z.gesture = null;
+  };
+
+  area.addEventListener('pointercancel', clearPointer);
+  area.addEventListener('lostpointercapture', clearPointer);
 }
 
 /* ── Overlay helpers ─────────────────────────────────────────────────────── */

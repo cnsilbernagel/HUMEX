@@ -49,6 +49,16 @@ const APPS = [
     bg:    'rgba(244,63,94,0.18)',
   },
   {
+    id:    'klangformen',
+    icon:  '🖍️',
+    name:  'Klangformen',
+    desc:  'Zeichnet erst „Maluma“, dann „Takete“ so, wie es sich anhört – danach diskutiert ihr eure unterschiedlichen Formen.',
+    href:  'apps/klangformen/',
+    color: '#22c55e',
+    glow:  'rgba(34,197,94,0.55)',
+    bg:    'rgba(34,197,94,0.18)',
+  },
+  {
     id:    'perspektiven-spiegel',
     icon:  '🧩',
     name:  'Perspektiven-Spiegel',
