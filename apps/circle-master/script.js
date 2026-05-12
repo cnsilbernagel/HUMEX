@@ -5,6 +5,8 @@ const COUNTDOWN_FROM = 3;
 const MIN_POINTS = 28;
 const MIN_RADIUS_CSS = 22;
 const MAX_CLOSURE_R = 2.2;
+const HARMONIC_ANALYSIS_BINS = 72;
+const HARMONIC_EPSILON = 1e-6;
 
 const PLAYER_COUNT = (() => {
   const fromRuntime = window.TaurusRuntime?.getPlayerCount?.();
@@ -400,7 +402,8 @@ function analyzeRegularPolygon(points, sides) {
 }
 
 function computeHarmonicSignal(points, cx, cy, avgR, targetK) {
-  const bins = 72;
+  if (avgR <= HARMONIC_EPSILON) return { signal: 0 };
+  const bins = HARMONIC_ANALYSIS_BINS;
   const sums = Array.from({ length: bins }, () => ({ value: 0, count: 0 }));
 
   points.forEach((p) => {
@@ -419,7 +422,7 @@ function computeHarmonicSignal(points, cx, cy, avgR, targetK) {
     let s = 0;
     for (let i = 0; i < bins; i++) {
       const theta = (i / bins) * 2 * Math.PI;
-      const dev = (rs[i] - avgR) / Math.max(1, avgR);
+      const dev = (rs[i] - avgR) / Math.max(HARMONIC_EPSILON, avgR);
       c += dev * Math.cos(k * theta);
       s += dev * Math.sin(k * theta);
     }
@@ -434,7 +437,7 @@ function computeHarmonicSignal(points, cx, cy, avgR, targetK) {
   }
 
   return {
-    signal: target / (target + competitor + 1e-6),
+    signal: target / (target + competitor + HARMONIC_EPSILON),
   };
 }
 

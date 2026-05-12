@@ -540,7 +540,7 @@ async function flipPage(zoneNum, direction) {
   if (newSpread < 0 || newSpread >= z.spreads.length) return;
 
   z.isFlipping = true;
-  const flipToken = ++z.flipSerial;
+  const currentFlipSerial = ++z.flipSerial;
 
   const wrapper  = document.getElementById(`flip-wrapper-${zoneNum}`);
   const outClass = `flip-wrapper--out-${direction}`;
@@ -550,7 +550,7 @@ async function flipPage(zoneNum, direction) {
   wrapper.classList.add(outClass);
   await delay(FLIP_HALF_MS);
   wrapper.classList.remove(outClass);
-  if (flipToken !== z.flipSerial) {
+  if (currentFlipSerial !== z.flipSerial) {
     z.isFlipping = false;
     return;
   }
@@ -560,7 +560,7 @@ async function flipPage(zoneNum, direction) {
   updatePageCounter(zoneNum);
   wrapper.style.visibility = 'hidden';
   await renderSpread(zoneNum, newSpread);
-  if (flipToken !== z.flipSerial) {
+  if (currentFlipSerial !== z.flipSerial) {
     wrapper.style.visibility = '';
     z.isFlipping = false;
     return;
