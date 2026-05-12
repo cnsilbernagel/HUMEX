@@ -42,7 +42,7 @@ const APPS = [
     id:    'circle-master',
     icon:  '⭕',
     name:  'Kreis-Meister',
-    desc:  'Wer zeichnet den perfektesten Kreis? 90 Sekunden, unbegrenzte Versuche – der höchste Prozentsatz gewinnt.',
+    desc:  'Startet mit Kreis-Meister und spielt danach Quadrat & Dreieck: pro Runde 90 Sekunden, Prozentwertung und gemeinsamer Ready-Start.',
     href:  'apps/circle-master/',
     color: '#f43f5e',
     glow:  'rgba(244,63,94,0.55)',
