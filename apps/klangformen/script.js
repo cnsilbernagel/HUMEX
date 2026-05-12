@@ -27,6 +27,7 @@ const LEVELS = [
     discuss: 'Wie kantig, schnell oder rhythmisch klingt „Takete“ für euch?',
   },
 ];
+const MIN_DRAWING_POINTS = 10;
 
 let currentLevel = 0;
 let phase = 'drawing';
@@ -182,7 +183,7 @@ function submitDrawing(id) {
   if (phase !== 'drawing') return;
   const ps = state[id];
   const pointCount = ps.points.filter(Boolean).length;
-  if (pointCount < 10) {
+  if (pointCount < MIN_DRAWING_POINTS) {
     setStatus(id, 'Bitte erst etwas zeichnen, dann einreichen.');
     return;
   }

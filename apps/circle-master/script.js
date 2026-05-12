@@ -5,6 +5,7 @@ const COUNTDOWN_FROM = 3;
 const MIN_POINTS = 28;
 const MIN_RADIUS_CSS = 22;
 const MAX_CLOSURE_R = 2.2;
+// 72 bins = 5° resolution across 360°, good tradeoff between precision and stability for freehand input.
 const HARMONIC_ANALYSIS_BINS = 72;
 const HARMONIC_EPSILON = 1e-6;
 
@@ -401,6 +402,11 @@ function analyzeRegularPolygon(points, sides) {
   return Math.round(Math.max(0, Math.min(1, raw)) * 100);
 }
 
+/**
+ * Approximates how strongly a drawing matches a regular n-gon by checking
+ * whether radial distance changes contain a dominant harmonic at `targetK`.
+ * Returns a normalized `signal` value between 0 and 1.
+ */
 function computeHarmonicSignal(points, cx, cy, avgR, targetK) {
   if (avgR <= HARMONIC_EPSILON) return { signal: 0 };
   const bins = HARMONIC_ANALYSIS_BINS;
