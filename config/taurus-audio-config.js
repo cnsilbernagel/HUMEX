@@ -6,9 +6,10 @@ window.TAURUS_AUDIO_CONFIG = {
     hub: {
       background_music: null,
       start_button: 'start-button.wav',
+      ui_click: 'ui-click.wav',
     },
     'circle-master': {
-      detail_voice: 'start-button.wav',
+      detail_voice: 'circle-master-voice.wav',
     },
     'klischee-check': {
       detail_voice: null,

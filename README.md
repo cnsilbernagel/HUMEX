@@ -51,6 +51,7 @@ The suite now shares global settings across hub and apps via `localStorage`:
 - `taurus_theme` (`dark` default, optional `light`)
 - `taurus_players` (`4` default, supports `2`, `3`, `4`)
 - `taurus_audio_muted` (`0` default, `1` = muted)
+- `taurus_edge_light` (`1` default, `0` = homescreen Randlicht aus)
 
 Runtime helper files:
 
@@ -64,6 +65,7 @@ Use `config/taurus-audio-config.js` to map moderation events to audio filenames.
 - Set an event to `null` if no audio should be played.
 - Place audio files in `config/audio/`.
 - The hub settings contain an audio on/off toggle (mute).
+- New optional hub event: `ui_click` (general click/tap feedback sound).
 
 ## Adding More Apps
 
