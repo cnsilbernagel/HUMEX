@@ -148,7 +148,7 @@ document.addEventListener('DOMContentLoaded', () => {
   bindSettings();
   bindDetail();
   bindTheme();
-   bindGlobalAudioStart();
+  bindGlobalAudioStart();
   startLoop();
 
   window.addEventListener('resize', onResize);

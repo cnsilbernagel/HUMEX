@@ -28,7 +28,7 @@ const PLAYERS = ALL_PLAYER_CONFIGS.filter((p) => p.id <= PLAYER_COUNT);
 const LEVELS = [
   {
     key: 'circle',
-    name: 'Formen-Meister · Kreis',
+    name: 'Kreis',
     subtitle: 'Zeichne in 90 Sekunden den perfekten Kreis!',
     hint: '○',
     clearOnDown: true,
@@ -37,7 +37,7 @@ const LEVELS = [
   },
   {
     key: 'square',
-    name: 'Formen-Meister · Quadrat',
+    name: 'Quadrat',
     subtitle: 'Zeichne in 90 Sekunden ein möglichst perfektes Quadrat!',
     hint: '□',
     clearOnDown: false,
@@ -47,7 +47,7 @@ const LEVELS = [
   },
   {
     key: 'triangle',
-    name: 'Formen-Meister · Dreieck',
+    name: 'Dreieck',
     subtitle: 'Zeichne in 90 Sekunden ein möglichst perfektes Dreieck!',
     hint: '△',
     clearOnDown: false,
