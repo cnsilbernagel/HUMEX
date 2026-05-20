@@ -96,6 +96,7 @@ const TAP_DIST_PX     = 14;   // max drag distance to be counted as a tap
 const TAP_TIME_MS     = 350;  // max duration to be counted as a tap
 const SAFE_PADDING    = 12;   // minimum distance from arena edge (px)
 const VISIBLE_APPS_KEY = 'taurus_visible_apps';
+const EDGE_LIGHT_KEY = 'taurus_edge_light';
 const ADMIN_PIN = '0000';
 
 /* ── State ───────────────────────────────────────────────────────────────── */
@@ -106,6 +107,7 @@ let audioMuted = false;
 let currentDetailAppId = null;
 let settingsAdminOpen = false;
 let adminPinInput = '';
+let edgeLightEnabled = true;
 let hubMusicStarted = false;
 let hubMusicAudio = null;
 let rafId = null;
@@ -129,14 +131,17 @@ const detailDesc     = document.getElementById('detailDesc');
 const detailLaunch   = document.getElementById('detailLaunch');
 const detailSpeak    = document.getElementById('detailSpeak');
 const audioToggle    = document.getElementById('audioToggle');
-const audioToggleIcon = document.getElementById('audioToggleIcon');
-const audioToggleText = document.getElementById('audioToggleText');
+const audioToggleState = document.getElementById('audioToggleState');
+const edgeLightToggle = document.getElementById('edgeLightToggle');
+const edgeLightToggleState = document.getElementById('edgeLightToggleState');
 const adminOpenBtn = document.getElementById('adminOpenBtn');
 const settingsAdmin = document.getElementById('settingsAdmin');
+const settingsMain = document.getElementById('settingsMain');
 const pinDots = document.getElementById('pinDots');
 const pinPad = document.getElementById('pinPad');
 const adminSubtitle = document.getElementById('adminSubtitle');
 const adminApps = document.getElementById('adminApps');
+const adminBackBtn = document.getElementById('adminBackBtn');
 const settingsCloseX = document.getElementById('settingsCloseX');
 
 /* ═══════════════════════════════════════════════════════════════════════════
@@ -145,6 +150,7 @@ const settingsCloseX = document.getElementById('settingsCloseX');
 
 document.addEventListener('DOMContentLoaded', () => {
   loadSettings();
+  applyEdgeLight();
   loadTheme();
   measureArena();
   createBubbles();
@@ -505,6 +511,7 @@ function updateDetailPlayerUI() {
 }
 
 function showDetail(app) {
+  playUiClick();
   currentDetailAppId = app.id;
   detailIcon.textContent   = app.icon;
   detailName.textContent   = app.name;
@@ -527,6 +534,7 @@ function hideDetail() {
 function bindDetail() {
   detailClose.addEventListener('pointerdown', (e) => {
     e.stopPropagation();
+    playUiClick();
     hideDetail();
   });
 
@@ -541,6 +549,7 @@ function bindDetail() {
   if (editBtn && selector) {
     editBtn.addEventListener('pointerdown', (e) => {
       e.stopPropagation();
+      playUiClick();
       const hidden = selector.hasAttribute('hidden');
       if (hidden) selector.removeAttribute('hidden');
       else        selector.setAttribute('hidden', '');
@@ -549,6 +558,7 @@ function bindDetail() {
     selector.querySelectorAll('.player-btn').forEach((btn) => {
       btn.addEventListener('pointerdown', (e) => {
         e.stopPropagation();
+        playUiClick();
         playerCount = parseInt(btn.dataset.count, 10);
         saveSettings();
         updateDetailPlayerUI();
@@ -560,6 +570,7 @@ function bindDetail() {
   if (detailSpeak) {
     detailSpeak.addEventListener('pointerdown', (e) => {
       e.stopPropagation();
+      playUiClick();
       if (!currentDetailAppId) return;
       window.TaurusAudio?.playKey(currentDetailAppId, 'detail_voice');
     });
@@ -567,6 +578,7 @@ function bindDetail() {
 
   if (detailLaunch) {
     detailLaunch.addEventListener('pointerdown', () => {
+      playUiClick();
       window.TaurusAudio?.playKey('hub', 'start_button');
     });
   }
@@ -647,6 +659,9 @@ function loadSettings() {
 
   if (window.TaurusRuntime?.isMuted) audioMuted = window.TaurusRuntime.isMuted();
   else audioMuted = localStorage.getItem('taurus_audio_muted') === '1';
+
+  const edgeStored = localStorage.getItem(EDGE_LIGHT_KEY);
+  edgeLightEnabled = edgeStored !== '0';
 }
 
 function saveSettings() {
@@ -655,18 +670,43 @@ function saveSettings() {
 
   if (window.TaurusRuntime?.setMuted) window.TaurusRuntime.setMuted(audioMuted);
   else localStorage.setItem('taurus_audio_muted', audioMuted ? '1' : '0');
+
+  localStorage.setItem(EDGE_LIGHT_KEY, edgeLightEnabled ? '1' : '0');
 }
 
 function updateAudioUI() {
-  if (!audioToggle || !audioToggleIcon || !audioToggleText) return;
-  audioToggle.setAttribute('aria-pressed', audioMuted ? 'false' : 'true');
-  audioToggle.setAttribute('aria-label', audioMuted ? 'Audio einschalten' : 'Audio ausschalten');
-  audioToggleIcon.textContent = audioMuted ? '🔇' : '🔊';
-  audioToggleText.textContent = audioMuted ? 'Audio aus' : 'Audio an';
+  if (!audioToggle || !audioToggleState) return;
+  const enabled = !audioMuted;
+  audioToggle.setAttribute('aria-pressed', enabled ? 'true' : 'false');
+  audioToggle.setAttribute('aria-label', enabled ? 'Systemklänge deaktivieren' : 'Systemklänge aktivieren');
+  audioToggleState.textContent = enabled ? 'Ein' : 'Aus';
+}
+
+function updateEdgeLightUI() {
+  if (!edgeLightToggle || !edgeLightToggleState) return;
+  edgeLightToggle.setAttribute('aria-pressed', edgeLightEnabled ? 'true' : 'false');
+  edgeLightToggle.setAttribute('aria-label', edgeLightEnabled ? 'Randlicht deaktivieren' : 'Randlicht aktivieren');
+  edgeLightToggleState.textContent = edgeLightEnabled ? 'Ein' : 'Aus';
+}
+
+function applyEdgeLight() {
+  document.body.classList.toggle('edge-light-disabled', !edgeLightEnabled);
+}
+
+function showAdminView() {
+  if (settingsMain) settingsMain.setAttribute('hidden', '');
+  if (settingsAdmin) settingsAdmin.removeAttribute('hidden');
+  resetAdminInput();
+}
+
+function showSettingsMain() {
+  if (settingsAdmin) settingsAdmin.setAttribute('hidden', '');
+  if (settingsMain) settingsMain.removeAttribute('hidden');
 }
 
 function closeSettings() {
   settingsOverlay.setAttribute('hidden', '');
+  showSettingsMain();
 }
 
 function resetAdminInput() {
@@ -736,18 +776,23 @@ function handlePinKey(key) {
 function bindSettings() {
   settingsBtn.addEventListener('pointerdown', (e) => {
     e.stopPropagation();
-    resetAdminInput();
+    playUiClick();
+    showSettingsMain();
+    updateAudioUI();
+    updateEdgeLightUI();
     settingsOverlay.removeAttribute('hidden');
   });
 
   settingsClose.addEventListener('pointerdown', (e) => {
     e.stopPropagation();
+    playUiClick();
     closeSettings();
   });
 
   if (settingsCloseX) {
     settingsCloseX.addEventListener('pointerdown', (e) => {
       e.stopPropagation();
+      playUiClick();
       closeSettings();
     });
   }
@@ -762,18 +807,37 @@ function bindSettings() {
       e.stopPropagation();
       audioMuted = !audioMuted;
       saveSettings();
+      playUiClick();
       updateAudioUI();
       syncHubBackgroundMusic();
+    });
+  }
+
+  if (edgeLightToggle) {
+    updateEdgeLightUI();
+    edgeLightToggle.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      edgeLightEnabled = !edgeLightEnabled;
+      saveSettings();
+      playUiClick();
+      updateEdgeLightUI();
+      applyEdgeLight();
     });
   }
 
   if (adminOpenBtn && settingsAdmin) {
     adminOpenBtn.addEventListener('pointerdown', (e) => {
       e.stopPropagation();
-      const hidden = settingsAdmin.hasAttribute('hidden');
-      if (hidden) settingsAdmin.removeAttribute('hidden');
-      else settingsAdmin.setAttribute('hidden', '');
-      resetAdminInput();
+      playUiClick();
+      showAdminView();
+    });
+  }
+
+  if (adminBackBtn) {
+    adminBackBtn.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      playUiClick();
+      showSettingsMain();
     });
   }
 
@@ -781,10 +845,15 @@ function bindSettings() {
     pinPad.querySelectorAll('.pin-key').forEach((btn) => {
       btn.addEventListener('pointerdown', (e) => {
         e.stopPropagation();
+        playUiClick();
         handlePinKey(btn.dataset.key);
       });
     });
   }
+}
+
+function playUiClick() {
+  window.TaurusAudio?.playKey('hub', 'ui_click');
 }
 
 /* ── Utility ─────────────────────────────────────────────────────────────── */

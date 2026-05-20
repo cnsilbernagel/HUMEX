@@ -18,7 +18,7 @@ const PLAYER_COUNT = (() => {
 })();
 
 const ALL_PLAYER_CONFIGS = [
-  { id: 1, rotated: false, accentColor: '#3b82f6' },
+  { id: 1, rotated: PLAYER_COUNT === 2, accentColor: '#3b82f6' },
   { id: 2, rotated: false, accentColor: '#8b5cf6' },
   { id: 3, rotated: true, accentColor: '#14b8a6' },
   { id: 4, rotated: true, accentColor: '#f59e0b' },
