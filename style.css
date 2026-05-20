@@ -29,6 +29,8 @@
   --edge-light-glow:  rgba(91, 108, 249, 0.42);
   --edge-light-glow-2: rgba(176, 106, 249, 0.38);
   --edge-light-border: rgba(255, 255, 255, 0.10);
+  --edge-light-gradient: conic-gradient(from 0deg, var(--accent), var(--accent2), #14b8a6, #f59e0b, var(--accent));
+  --edge-light-duration: 8s;
 }
 
 /* ── Light mode overrides ───────────────────────────────────────────────────── */
@@ -52,6 +54,7 @@ body.light-mode {
   --edge-light-glow:  rgba(91, 108, 249, 0.28);
   --edge-light-glow-2: rgba(20, 184, 166, 0.24);
   --edge-light-border: rgba(0, 0, 0, 0.08);
+  --edge-light-gradient: conic-gradient(from 0deg, var(--accent), var(--accent2), #14b8a6, #f59e0b, var(--accent));
 }
 
 /* ── Base ───────────────────────────────────────────────────────────────────── */
@@ -89,8 +92,7 @@ body::after {
   border-radius: 24px;
   padding: 4px;
   border: 1px solid var(--edge-light-border);
-  background:
-    conic-gradient(from 0deg, #5b6cf9, #b06af9, #14b8a6, #f59e0b, #5b6cf9) border-box;
+  background: var(--edge-light-gradient) border-box;
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
   mask-composite: exclude;
@@ -100,7 +102,7 @@ body::after {
   pointer-events: none;
   z-index: 35;
   opacity: 0.95;
-  animation: edgeLightFlow 8s linear infinite;
+  animation: edgeLightFlow var(--edge-light-duration) linear infinite;
 }
 
 body.edge-light-disabled::after {

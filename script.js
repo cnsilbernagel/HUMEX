@@ -661,7 +661,7 @@ function loadSettings() {
   else audioMuted = localStorage.getItem('taurus_audio_muted') === '1';
 
   const edgeStored = localStorage.getItem(EDGE_LIGHT_KEY);
-  edgeLightEnabled = edgeStored !== '0';
+  edgeLightEnabled = edgeStored === null ? true : edgeStored !== '0';
 }
 
 function saveSettings() {
@@ -694,14 +694,17 @@ function applyEdgeLight() {
 }
 
 function showAdminView() {
-  if (settingsMain) settingsMain.setAttribute('hidden', '');
-  if (settingsAdmin) settingsAdmin.removeAttribute('hidden');
+  toggleSettingsView(true);
   resetAdminInput();
 }
 
 function showSettingsMain() {
-  if (settingsAdmin) settingsAdmin.setAttribute('hidden', '');
-  if (settingsMain) settingsMain.removeAttribute('hidden');
+  toggleSettingsView(false);
+}
+
+function toggleSettingsView(showAdmin) {
+  if (settingsMain) settingsMain.toggleAttribute('hidden', showAdmin);
+  if (settingsAdmin) settingsAdmin.toggleAttribute('hidden', !showAdmin);
 }
 
 function closeSettings() {
