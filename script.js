@@ -714,7 +714,6 @@ function toggleSettingsView(level) {
 
 function closeSettings() {
   settingsOverlay.setAttribute('hidden', '');
-  resetAdminInput();
   showSettingsMain();
 }
 
@@ -734,7 +733,6 @@ function showAdminAppsLevel() {
 
 function resetAdminInput() {
   adminPinInput = '';
-  currentAdminLevel = 'pin';
   if (adminSubtitle) adminSubtitle.textContent = 'PIN eingeben';
   if (pinDots) {
     pinDots.querySelectorAll('.pin-dot').forEach((dot, idx) => {
