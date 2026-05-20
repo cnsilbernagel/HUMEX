@@ -79,8 +79,7 @@ const $el = (tag, cls) => { const e = document.createElement(tag); if (cls) e.cl
 
 /* ── Entry point ─────────────────────────────────────────────────────────── */
 document.addEventListener('DOMContentLoaded', () => {
-  window.TaurusAudio?.playKey('perspektiven-spiegel', 'intro');
-  initGame();
+    initGame();
   bindIntro();
   bindPassModal();
   $('playAgainBtn')?.addEventListener('pointerdown', (e) => {

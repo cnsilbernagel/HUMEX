@@ -314,8 +314,7 @@ function showCompletionModal() {
 /* ── Init ────────────────────────────────────────────────────────────────── */
 
 function init() {
-  window.TaurusAudio?.playKey('persona-creator', 'intro');
-
+  
   /* Zone 1 – Grunddaten */
   buildChips('grp-name',     'name',     'single');
   buildChips('grp-age',      'ageRange', 'single');

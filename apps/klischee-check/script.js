@@ -734,8 +734,7 @@ function startNewRound() {
 /* ── Init ────────────────────────────────────────────────────────────────── */
 
 function init() {
-  window.TaurusAudio?.playKey('klischee-check', 'intro');
-
+  
   /* Build chips – Zone 1: Grunddaten */
   buildChips('grp-gender', 'gender',   'single');
   buildChips('grp-age',    'ageRange', 'single');

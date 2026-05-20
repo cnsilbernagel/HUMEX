@@ -4,50 +4,32 @@ window.TAURUS_AUDIO_CONFIG = {
   basePath: 'config/audio/',
   apps: {
     hub: {
-      open_settings: null,
-      close_settings: null,
-      start_app: null,
+      background_music: null,
+      start_button: 'start-button.wav',
     },
     'circle-master': {
-      game_intro: null,
-      countdown_3: null,
-      countdown_2: null,
-      countdown_1: null,
-      countdown_go: null,
-      game_end: null,
-      results: null,
+      detail_voice: null,
     },
     'klischee-check': {
-      intro: null,
-      game_start: null,
-      reveal: null,
-      discussion: null,
+      detail_voice: null,
     },
     'foto-labor': {
-      intro: null,
-      capture: null,
-      retake: null,
+      detail_voice: null,
     },
     'perspektiven-spiegel': {
-      intro: null,
-      game_start: null,
-      card_placed: null,
-      game_win: null,
+      detail_voice: null,
     },
     'persona-creator': {
-      intro: null,
-      finalize: null,
-      reset: null,
+      detail_voice: null,
     },
     'magazin-reader': {
-      intro: null,
-      open_magazine: null,
-      close_magazine: null,
+      detail_voice: null,
     },
     klangformen: {
-      intro: null,
-      round_submit: null,
-      discussion: null,
+      detail_voice: null,
+    },
+    stroop-duell: {
+      detail_voice: null,
     },
   },
 };

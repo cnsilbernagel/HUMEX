@@ -325,6 +325,10 @@ html, body {
   border-radius: 2px;
 }
 
+body.light-mode .flip-canvas {
+  filter: invert(1) hue-rotate(180deg);
+}
+
 /* Right canvas hidden by default; shown for double-page spreads */
 .flip-canvas--right {
   display: none;

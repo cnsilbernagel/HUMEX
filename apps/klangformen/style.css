@@ -72,6 +72,19 @@ html, body {
 .overlay-btn {
   border: none; border-radius: 14px; padding: 12px; font-weight: 800; color: #fff;
   background: linear-gradient(135deg, #3b82f6, #8b5cf6); cursor: pointer;
+  text-decoration: none;
+  text-align: center;
+}
+
+.overlay-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.overlay-btn--ghost {
+  background: rgba(255,255,255,0.08);
+  border: 1px solid rgba(255,255,255,0.14);
 }
 
 .back-btn {

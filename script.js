@@ -41,8 +41,8 @@ const APPS = [
   {
     id:    'circle-master',
     icon:  '⭕',
-    name:  'Kreis-Meister',
-    desc:  'Startet mit Kreis-Meister und spielt danach Quadrat & Dreieck: pro Runde 90 Sekunden, Prozentwertung und gemeinsamer Ready-Start.',
+    name:  'Formen-Meister',
+    desc:  'Zeichnet Kreis, Quadrat und Dreieck. Nach jedem Level kommt direkt die Auswertung, dann geht es weiter.',
     href:  'apps/circle-master/',
     color: '#f43f5e',
     glow:  'rgba(244,63,94,0.55)',
@@ -67,6 +67,17 @@ const APPS = [
     color: '#06b6d4',
     glow:  'rgba(6,182,212,0.55)',
     bg:    'rgba(6,182,212,0.18)',
+    defaultVisible: false,
+  },
+  {
+    id:    'stroop-duell',
+    icon:  '🎨',
+    name:  'Farben-Duell',
+    desc:  'Stroop-Spiel für 2–4 Personen: Entscheidet schnell, ob Wortfarbe und Farbwort zusammenpassen.',
+    href:  'apps/stroop-duell/',
+    color: '#ef4444',
+    glow:  'rgba(239,68,68,0.55)',
+    bg:    'rgba(239,68,68,0.18)',
   },
 ];
 
@@ -82,12 +93,19 @@ const MS_PER_FRAME    = 1000 / 60; // target frame time (≈16.67 ms @ 60 fps)
 const TAP_DIST_PX     = 14;   // max drag distance to be counted as a tap
 const TAP_TIME_MS     = 350;  // max duration to be counted as a tap
 const SAFE_PADDING    = 12;   // minimum distance from arena edge (px)
+const VISIBLE_APPS_KEY = 'taurus_visible_apps';
+const ADMIN_PIN = '0000';
 
 /* ── State ───────────────────────────────────────────────────────────────── */
 let arenaW = 0;
 let arenaH = 0;
 let playerCount = 4;
 let audioMuted = false;
+let currentDetailAppId = null;
+let settingsAdminOpen = false;
+let adminPinInput = '';
+let hubMusicStarted = false;
+let hubMusicAudio = null;
 let rafId = null;
 
 /** @type {{ app: object, x: number, y: number, vx: number, vy: number,
@@ -106,9 +124,17 @@ const detailIcon     = document.getElementById('detailIcon');
 const detailName     = document.getElementById('detailName');
 const detailDesc     = document.getElementById('detailDesc');
 const detailLaunch   = document.getElementById('detailLaunch');
+const detailSpeak    = document.getElementById('detailSpeak');
 const audioToggle    = document.getElementById('audioToggle');
 const audioToggleIcon = document.getElementById('audioToggleIcon');
 const audioToggleText = document.getElementById('audioToggleText');
+const adminOpenBtn = document.getElementById('adminOpenBtn');
+const settingsAdmin = document.getElementById('settingsAdmin');
+const pinDots = document.getElementById('pinDots');
+const pinPad = document.getElementById('pinPad');
+const adminSubtitle = document.getElementById('adminSubtitle');
+const adminApps = document.getElementById('adminApps');
+const settingsCloseX = document.getElementById('settingsCloseX');
 
 /* ═══════════════════════════════════════════════════════════════════════════
    INIT
@@ -122,6 +148,7 @@ document.addEventListener('DOMContentLoaded', () => {
   bindSettings();
   bindDetail();
   bindTheme();
+  bindGlobalAudioStart();
   startLoop();
 
   window.addEventListener('resize', onResize);
@@ -148,10 +175,12 @@ function onResize() {
 ═══════════════════════════════════════════════════════════════════════════ */
 
 function createBubbles() {
-  const count = APPS.length;
+  const apps = getVisibleApps();
+  const count = apps.length;
+  if (count === 0) return;
   const r = BUBBLE_RADIUS;
 
-  APPS.forEach((app, i) => {
+  apps.forEach((app, i) => {
     // Spread bubbles evenly across the arena, avoiding overlap
     const angle   = (i / count) * Math.PI * 2;
     const spreadR = Math.min(arenaW, arenaH) * 0.28;
@@ -182,6 +211,36 @@ function createBubbles() {
 
     bindBubblePointer(bubble);
   });
+}
+
+function rebuildBubbles() {
+  bubbles.splice(0, bubbles.length);
+  arena.innerHTML = '';
+  createBubbles();
+}
+
+function parseVisibleApps() {
+  try {
+    return JSON.parse(localStorage.getItem(VISIBLE_APPS_KEY) || '{}');
+  } catch (_) {
+    return {};
+  }
+}
+
+function isAppVisible(app) {
+  const map = parseVisibleApps();
+  if (Object.prototype.hasOwnProperty.call(map, app.id)) return !!map[app.id];
+  return app.defaultVisible !== false;
+}
+
+function setAppVisible(appId, visible) {
+  const map = parseVisibleApps();
+  map[appId] = !!visible;
+  localStorage.setItem(VISIBLE_APPS_KEY, JSON.stringify(map));
+}
+
+function getVisibleApps() {
+  return APPS.filter(isAppVisible);
 }
 
 function buildBubbleEl(bubble, app) {
@@ -428,6 +487,7 @@ function updateDetailPlayerUI() {
 }
 
 function showDetail(app) {
+  currentDetailAppId = app.id;
   detailIcon.textContent   = app.icon;
   detailName.textContent   = app.name;
   detailDesc.textContent   = app.desc;
@@ -442,6 +502,7 @@ function showDetail(app) {
 }
 
 function hideDetail() {
+  currentDetailAppId = null;
   detailOverlay.setAttribute('hidden', '');
 }
 
@@ -475,6 +536,20 @@ function bindDetail() {
         updateDetailPlayerUI();
         selector.setAttribute('hidden', '');
       });
+    });
+  }
+
+  if (detailSpeak) {
+    detailSpeak.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      if (!currentDetailAppId) return;
+      window.TaurusAudio?.playKey(currentDetailAppId, 'detail_voice');
+    });
+  }
+
+  if (detailLaunch) {
+    detailLaunch.addEventListener('pointerdown', () => {
+      window.TaurusAudio?.playKey('hub', 'start_button');
     });
   }
 }
@@ -512,6 +587,37 @@ function updateThemeBtn() {
   btn.querySelector('.icon-moon').style.display = isLight ? ''      : 'none';
 }
 
+function syncHubBackgroundMusic() {
+  const src = window.TaurusAudio?.resolveAudioFile?.('hub', 'background_music');
+  if (!src || audioMuted) {
+    if (hubMusicAudio) {
+      hubMusicAudio.pause();
+      hubMusicAudio = null;
+    }
+    return;
+  }
+
+  if (!hubMusicAudio) {
+    hubMusicAudio = new Audio(src);
+    hubMusicAudio.loop = true;
+    hubMusicAudio.volume = 0.42;
+  }
+
+  if (hubMusicStarted) {
+    hubMusicAudio.play().catch(() => {});
+  }
+}
+
+function bindGlobalAudioStart() {
+  const start = () => {
+    hubMusicStarted = true;
+    syncHubBackgroundMusic();
+    window.removeEventListener('pointerdown', start);
+  };
+  window.addEventListener('pointerdown', start, { once: true });
+  syncHubBackgroundMusic();
+}
+
 /* ═══════════════════════════════════════════════════════════════════════════
    SETTINGS
 ═══════════════════════════════════════════════════════════════════════════ */
@@ -541,19 +647,95 @@ function updateAudioUI() {
   audioToggleText.textContent = audioMuted ? 'Audio aus' : 'Audio an';
 }
 
+function closeSettings() {
+  settingsOverlay.setAttribute('hidden', '');
+}
+
+function resetAdminInput() {
+  adminPinInput = '';
+  settingsAdminOpen = false;
+  if (adminSubtitle) adminSubtitle.textContent = 'PIN eingeben';
+  if (adminApps) adminApps.setAttribute('hidden', '');
+  if (pinDots) {
+    pinDots.querySelectorAll('.pin-dot').forEach((dot, idx) => {
+      dot.classList.toggle('pin-dot--filled', idx < adminPinInput.length);
+    });
+  }
+}
+
+function renderAdminApps() {
+  if (!adminApps) return;
+  adminApps.innerHTML = APPS.map((app) => `
+    <div class="admin-app-row">
+      <span>${app.icon} ${app.name}</span>
+      <button class="admin-app-toggle" type="button" data-app-id="${app.id}">
+        ${isAppVisible(app) ? 'Sichtbar' : 'Versteckt'}
+      </button>
+    </div>
+  `).join('');
+
+  adminApps.querySelectorAll('.admin-app-toggle').forEach((btn) => {
+    btn.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      const appId = btn.dataset.appId;
+      const app = APPS.find((a) => a.id === appId);
+      if (!app) return;
+      setAppVisible(appId, !isAppVisible(app));
+      renderAdminApps();
+      rebuildBubbles();
+    });
+  });
+}
+
+function handlePinKey(key) {
+  if (settingsAdminOpen) return;
+  if (key === 'clear') adminPinInput = '';
+  else if (key === 'back') adminPinInput = adminPinInput.slice(0, -1);
+  else if (/^\d$/.test(key) && adminPinInput.length < 4) adminPinInput += key;
+
+  if (pinDots) {
+    pinDots.querySelectorAll('.pin-dot').forEach((dot, idx) => {
+      dot.classList.toggle('pin-dot--filled', idx < adminPinInput.length);
+    });
+  }
+
+  if (adminPinInput.length === 4) {
+    if (adminPinInput === ADMIN_PIN) {
+      settingsAdminOpen = true;
+      if (adminSubtitle) adminSubtitle.textContent = 'Sichtbarkeit der Spiele';
+      if (adminApps) adminApps.removeAttribute('hidden');
+      renderAdminApps();
+    } else {
+      adminPinInput = '';
+      if (adminSubtitle) adminSubtitle.textContent = 'Falscher PIN – erneut eingeben';
+      if (pinDots) {
+        pinDots.querySelectorAll('.pin-dot').forEach((dot) => dot.classList.remove('pin-dot--filled'));
+      }
+    }
+  }
+}
+
 function bindSettings() {
   settingsBtn.addEventListener('pointerdown', (e) => {
     e.stopPropagation();
+    resetAdminInput();
     settingsOverlay.removeAttribute('hidden');
   });
 
   settingsClose.addEventListener('pointerdown', (e) => {
     e.stopPropagation();
-    settingsOverlay.setAttribute('hidden', '');
+    closeSettings();
   });
 
+  if (settingsCloseX) {
+    settingsCloseX.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      closeSettings();
+    });
+  }
+
   settingsOverlay.addEventListener('pointerdown', (e) => {
-    if (e.target === settingsOverlay) settingsOverlay.setAttribute('hidden', '');
+    if (e.target === settingsOverlay) closeSettings();
   });
 
   if (audioToggle) {
@@ -563,6 +745,26 @@ function bindSettings() {
       audioMuted = !audioMuted;
       saveSettings();
       updateAudioUI();
+      syncHubBackgroundMusic();
+    });
+  }
+
+  if (adminOpenBtn && settingsAdmin) {
+    adminOpenBtn.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      const hidden = settingsAdmin.hasAttribute('hidden');
+      if (hidden) settingsAdmin.removeAttribute('hidden');
+      else settingsAdmin.setAttribute('hidden', '');
+      resetAdminInput();
+    });
+  }
+
+  if (pinPad) {
+    pinPad.querySelectorAll('.pin-key').forEach((btn) => {
+      btn.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        handlePinKey(btn.dataset.key);
+      });
     });
   }
 }

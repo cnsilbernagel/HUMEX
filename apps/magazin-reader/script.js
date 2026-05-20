@@ -767,8 +767,7 @@ function hideOverlay(zoneNum) {
 /* ── Init ────────────────────────────────────────────────────────────────── */
 
 async function init() {
-  window.TaurusAudio?.playKey('magazin-reader', 'intro');
-  if (typeof pdfjsLib === 'undefined') {
+    if (typeof pdfjsLib === 'undefined') {
     console.error(
       'PDF.js wurde nicht geladen. Bitte lib/pdf.min.js und ' +
       'lib/pdf.worker.min.js herunterladen (siehe lib/README.md).'

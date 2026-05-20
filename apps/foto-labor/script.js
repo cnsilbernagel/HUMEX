@@ -605,8 +605,7 @@ function evalNoise(iso) {
 /* ── Init ────────────────────────────────────────────────────────────────── */
 
 function init() {
-  window.TaurusAudio?.playKey('foto-labor', 'intro');
-  ACTIVE_ZONES.forEach(buildZone);
+    ACTIVE_ZONES.forEach(buildZone);
 }
 
 document.addEventListener('DOMContentLoaded', init);

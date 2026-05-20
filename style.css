@@ -238,6 +238,7 @@ body.light-mode::before {
 .settings-overlay[hidden] { display: none; }
 
 .settings-panel {
+  position: relative;
   background: var(--surface);
   border: 1px solid var(--card-border);
   border-radius: 24px;
@@ -259,27 +260,21 @@ body.light-mode::before {
   font-size: clamp(1.2rem, 2.5vw, 1.7rem);
   font-weight: 800;
   letter-spacing: 0.04em;
-  text-align: center;
+  text-align: left;
   color: var(--text);
 }
 
-.settings-panel__group {
+.settings-row {
   display: flex;
-  flex-direction: column;
+  justify-content: space-between;
   align-items: center;
-  gap: 14px;
+  gap: 16px;
 }
 
 .settings-panel__label {
   font-size: clamp(0.88rem, 1.6vw, 1.1rem);
   font-weight: 600;
   color: var(--text);
-}
-
-.settings-panel__hint {
-  font-size: clamp(0.72rem, 1.2vw, 0.85rem);
-  color: var(--text-muted);
-  text-align: center;
 }
 
 .settings-audio-toggle {
@@ -306,6 +301,123 @@ body.light-mode::before {
 
 .settings-audio-toggle__icon {
   font-size: 1rem;
+}
+
+.settings-admin-btn {
+  border: 1px solid var(--card-border);
+  border-radius: 999px;
+  background: var(--btn-bg);
+  color: var(--text);
+  padding: 10px 16px;
+  font-family: var(--font);
+  font-size: clamp(0.8rem, 1.2vw, 0.95rem);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.settings-panel__x {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid var(--card-border);
+  background: var(--btn-bg);
+  color: var(--text-muted);
+  font-size: 0.88rem;
+  cursor: pointer;
+}
+
+.settings-admin {
+  border-top: 1px solid var(--border);
+  padding-top: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.settings-admin[hidden] { display: none; }
+
+.settings-admin__title {
+  font-size: 1rem;
+  font-weight: 800;
+}
+
+.settings-admin__subtitle {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+.pin-dots {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+}
+
+.pin-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 1px solid var(--player-btn-border);
+  background: transparent;
+}
+
+.pin-dot.pin-dot--filled {
+  background: var(--text);
+}
+
+.pin-pad {
+  display: grid;
+  grid-template-columns: repeat(3, 56px);
+  gap: 8px;
+  justify-content: center;
+}
+
+.pin-key {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  border: 1px solid var(--player-btn-border);
+  background: var(--btn-bg);
+  color: var(--text);
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.pin-key--ghost {
+  color: var(--text-muted);
+}
+
+.admin-apps {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.admin-apps[hidden] { display: none; }
+
+.admin-app-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: var(--btn-bg);
+  border: 1px solid var(--card-border);
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+
+.admin-app-toggle {
+  border: 1px solid var(--card-border);
+  background: var(--btn-bg-active);
+  color: var(--text);
+  border-radius: 999px;
+  padding: 5px 12px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
 }
 
 .player-selector {
@@ -427,6 +539,18 @@ body.light-mode::before {
   line-height: 1.6;
   text-align: center;
   max-width: 420px;
+}
+
+.detail-card__speak {
+  border: 1px solid var(--card-border);
+  border-radius: 999px;
+  background: var(--btn-bg);
+  color: var(--text);
+  padding: 10px 16px;
+  font-family: var(--font);
+  font-size: clamp(0.78rem, 1.2vw, 0.95rem);
+  font-weight: 700;
+  cursor: pointer;
 }
 
 .detail-card__meta {
