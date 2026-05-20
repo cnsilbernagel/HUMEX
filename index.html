@@ -67,14 +67,10 @@
   <!-- ── Settings panel ──────────────────────────────────────────────────── -->
   <div class="settings-overlay" id="settingsOverlay" hidden>
     <div class="settings-panel">
+      <button class="settings-panel__x" id="settingsCloseX" type="button" aria-label="Schließen">✕</button>
       <h2 class="settings-panel__title">⚙ Einstellungen</h2>
 
-      <div class="settings-panel__group">
-        <p class="settings-panel__label">Weitere Inhalte</p>
-        <p class="settings-panel__hint">Weitere Einstellungen folgen in Kürze – stay tuned! 🚀</p>
-      </div>
-
-      <div class="settings-panel__group">
+      <div class="settings-row">
         <p class="settings-panel__label">Audio</p>
         <button class="settings-audio-toggle" id="audioToggle" type="button" aria-pressed="false" aria-label="Audio ausschalten">
           <span class="settings-audio-toggle__icon" id="audioToggleIcon" aria-hidden="true">🔊</span>
@@ -82,7 +78,41 @@
         </button>
       </div>
 
+      <div class="settings-row">
+        <p class="settings-panel__label">Admin</p>
+        <button class="settings-admin-btn" id="adminOpenBtn" type="button">Admin-Bereich öffnen</button>
+      </div>
+
       <button class="settings-panel__close" id="settingsClose" type="button">Schließen</button>
+
+      <div class="settings-admin" id="settingsAdmin" hidden>
+        <h3 class="settings-admin__title">Admin</h3>
+        <p class="settings-admin__subtitle" id="adminSubtitle">PIN eingeben</p>
+
+        <div class="pin-dots" id="pinDots" aria-label="PIN Eingabe">
+          <span class="pin-dot"></span>
+          <span class="pin-dot"></span>
+          <span class="pin-dot"></span>
+          <span class="pin-dot"></span>
+        </div>
+
+        <div class="pin-pad" id="pinPad">
+          <button type="button" class="pin-key" data-key="1">1</button>
+          <button type="button" class="pin-key" data-key="2">2</button>
+          <button type="button" class="pin-key" data-key="3">3</button>
+          <button type="button" class="pin-key" data-key="4">4</button>
+          <button type="button" class="pin-key" data-key="5">5</button>
+          <button type="button" class="pin-key" data-key="6">6</button>
+          <button type="button" class="pin-key" data-key="7">7</button>
+          <button type="button" class="pin-key" data-key="8">8</button>
+          <button type="button" class="pin-key" data-key="9">9</button>
+          <button type="button" class="pin-key pin-key--ghost" data-key="clear">C</button>
+          <button type="button" class="pin-key" data-key="0">0</button>
+          <button type="button" class="pin-key pin-key--ghost" data-key="back">⌫</button>
+        </div>
+
+        <div class="admin-apps" id="adminApps" hidden></div>
+      </div>
     </div>
   </div>
 
@@ -93,6 +123,7 @@
       <div class="detail-card__icon" id="detailIcon" aria-hidden="true"></div>
       <h2 class="detail-card__name" id="detailName"></h2>
       <p class="detail-card__desc" id="detailDesc"></p>
+      <button class="detail-card__speak" id="detailSpeak" type="button" aria-label="Text vorlesen">🔊 Sprachausgabe</button>
 
       <!-- Player count selector -->
       <div class="detail-card__players">

@@ -28,7 +28,7 @@ const PLAYERS = ALL_PLAYER_CONFIGS.filter((p) => p.id <= PLAYER_COUNT);
 const LEVELS = [
   {
     key: 'circle',
-    name: 'Kreis-Meister',
+    name: 'Formen-Meister · Kreis',
     subtitle: 'Zeichne in 90 Sekunden den perfekten Kreis!',
     hint: '○',
     clearOnDown: true,
@@ -88,13 +88,18 @@ document.addEventListener('DOMContentLoaded', () => {
     requestAnimationFrame(() => {
       initCanvases();
       setupPlayerButtons();
-      window.TaurusAudio?.playKey('circle-master', 'game_intro');
       applyLevelUI();
       startCountdown();
     });
   });
 
   $id('playAgainBtn')?.addEventListener('click', () => location.reload());
+  $id('readyNextBtn')?.addEventListener('click', () => {
+    $id('readyOverlay').hidden = true;
+    currentLevelIndex += 1;
+    applyLevelUI();
+    startCountdown();
+  });
 });
 
 function getLevel() {
@@ -496,7 +501,7 @@ function clearPlayerDrawing(id) {
   if (freezeBtn) {
     freezeBtn.disabled = true;
     freezeBtn.classList.remove('freeze-btn--frozen');
-    freezeBtn.textContent = '❄ Einfrieren';
+    freezeBtn.textContent = '✅ Einreichen';
   }
 
   const hint = $id(`hint${id}`);
@@ -510,12 +515,16 @@ function freezePlayer(id) {
   ps.frozen = true;
   const btn = $id(`freeze${id}`);
   if (!btn) return;
-  btn.textContent = '❄ Eingefroren';
+  btn.textContent = '✅ Eingereicht';
   btn.disabled = true;
   btn.classList.add('freeze-btn--frozen');
 
   const canvas = $id(`canvas${id}`);
   if (canvas) canvas.classList.add('canvas--frozen');
+
+  if (PLAYERS.every((player) => playerState[player.id].frozen)) {
+    endLevel(true);
+  }
 }
 
 function updateScoreDisplay(playerId, score) {
@@ -561,7 +570,7 @@ function applyLevelUI() {
 
     const freezeBtn = $id(`freeze${id}`);
     if (freezeBtn) {
-      freezeBtn.textContent = '❄ Einfrieren';
+      freezeBtn.textContent = '✅ Einreichen';
       freezeBtn.classList.remove('freeze-btn--frozen');
       freezeBtn.disabled = true;
     }
@@ -651,7 +660,12 @@ function renderTimer() {
 }
 
 function endLevel() {
+  if (gamePhase !== 'playing') return;
   gamePhase = 'ready';
+  if (timerHandle) {
+    clearInterval(timerHandle);
+    timerHandle = null;
+  }
 
   PLAYERS.forEach(({ id }) => {
     levelResults[getLevel().key][id] = playerState[id].score;
@@ -675,7 +689,7 @@ function endLevel() {
     return;
   }
 
-  setTimeout(showReadyOverlay, 700);
+  setTimeout(showReadyOverlay, 500);
 }
 
 function showReadyOverlay() {
@@ -683,40 +697,19 @@ function showReadyOverlay() {
   const grid = $id('readyGrid');
   const title = $id('readyTitle');
   const subtitle = $id('readySubtitle');
+  const nextBtn = $id('readyNextBtn');
   const nextLevel = LEVELS[currentLevelIndex + 1];
-  if (!overlay || !grid || !nextLevel) return;
+  if (!overlay || !grid || !nextLevel || !nextBtn) return;
 
-  const readyState = {};
-  PLAYERS.forEach(({ id }) => { readyState[id] = false; });
+  if (title) title.textContent = `Auswertung · ${getLevel().name}`;
+  if (subtitle) subtitle.textContent = `Nächstes Level: ${nextLevel.name}`;
+  nextBtn.textContent = 'Weiter';
 
-  if (title) title.textContent = `Bereit für ${nextLevel.name}?`;
-  if (subtitle) subtitle.textContent = 'Jeder tippt auf „Bereit“, dann startet das nächste Level.';
-
-  grid.innerHTML = '';
-  PLAYERS.forEach(({ id, accentColor }) => {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'ready-btn';
-    btn.textContent = `Spieler ${id} · Bereit`;
-    btn.style.borderColor = `${accentColor}55`;
-
-    btn.addEventListener('click', () => {
-      if (readyState[id]) return;
-      readyState[id] = true;
-      btn.classList.add('ready-btn--done');
-      btn.textContent = `Spieler ${id} · ✓`;
-
-      const allReady = PLAYERS.every((p) => readyState[p.id]);
-      if (!allReady) return;
-
-      overlay.hidden = true;
-      currentLevelIndex += 1;
-      applyLevelUI();
-      startCountdown();
-    });
-
-    grid.appendChild(btn);
-  });
+  grid.innerHTML = PLAYERS.map(({ id }) => {
+    const score = playerState[id].score;
+    const text = score === null ? '–' : `${score}%`;
+    return `<div class="ready-item">Spieler ${id}: ${text}</div>`;
+  }).join('');
 
   overlay.hidden = false;
 }

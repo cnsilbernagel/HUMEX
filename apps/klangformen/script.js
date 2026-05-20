@@ -141,6 +141,11 @@ function bindButtons() {
   });
 
   $id('nextBtn')?.addEventListener('click', nextStep);
+  $id('restartBtn')?.addEventListener('click', () => {
+    currentLevel = 0;
+    $id('discussionOverlay').hidden = true;
+    renderLevelUI();
+  });
 }
 
 function clearDrawing(id) {
@@ -235,8 +240,13 @@ function showDiscussion() {
   $id('discussionText').textContent = `${level.discuss} Sprecht kurz miteinander und tippt dann auf „Weiter“.`;
 
   const nextBtn = $id('nextBtn');
+  const restartBtn = $id('restartBtn');
+  const menuBtn = $id('menuBtn');
   if (!nextBtn) return;
+  if (restartBtn) restartBtn.hidden = true;
+  if (menuBtn) menuBtn.hidden = true;
   nextBtn.textContent = currentLevel < LEVELS.length - 1 ? 'Weiter zur nächsten Runde' : 'Spiel abschließen';
+  nextBtn.hidden = false;
 
   $id('discussionOverlay').hidden = false;
 }
@@ -259,6 +269,8 @@ function nextStep() {
   phase = 'finished';
   $id('discussionTitle').textContent = 'Danke fürs Mitspielen!';
   $id('discussionText').textContent = 'Es gibt hier kein richtig oder falsch – wichtig ist euer Austausch über eure Zeichnungen.';
-  $id('nextBtn').textContent = 'Nochmal spielen';
+  $id('nextBtn').hidden = true;
+  $id('restartBtn').hidden = false;
+  $id('menuBtn').hidden = false;
   $id('discussionOverlay').hidden = false;
 }
