@@ -112,33 +112,38 @@
       <div class="settings-admin" id="settingsAdmin" hidden>
         <div class="settings-admin__head">
           <button class="settings-admin__back" id="adminBackBtn" type="button">← Zurück</button>
-          <h3 class="settings-admin__title">Admin-Bereich</h3>
+          <h3 class="settings-admin__title" id="adminTitle">Admin-Bereich</h3>
         </div>
-        <p class="settings-admin__subtitle" id="adminSubtitle">PIN eingeben</p>
+        <div class="settings-admin__pin-level" id="settingsAdminPinLevel">
+          <p class="settings-admin__subtitle" id="adminSubtitle">PIN eingeben</p>
 
-        <div class="pin-dots" id="pinDots" aria-label="PIN Eingabe">
-          <span class="pin-dot"></span>
-          <span class="pin-dot"></span>
-          <span class="pin-dot"></span>
-          <span class="pin-dot"></span>
+          <div class="pin-dots" id="pinDots" aria-label="PIN Eingabe">
+            <span class="pin-dot"></span>
+            <span class="pin-dot"></span>
+            <span class="pin-dot"></span>
+            <span class="pin-dot"></span>
+          </div>
+
+          <div class="pin-pad" id="pinPad">
+            <button type="button" class="pin-key" data-key="1">1</button>
+            <button type="button" class="pin-key" data-key="2">2</button>
+            <button type="button" class="pin-key" data-key="3">3</button>
+            <button type="button" class="pin-key" data-key="4">4</button>
+            <button type="button" class="pin-key" data-key="5">5</button>
+            <button type="button" class="pin-key" data-key="6">6</button>
+            <button type="button" class="pin-key" data-key="7">7</button>
+            <button type="button" class="pin-key" data-key="8">8</button>
+            <button type="button" class="pin-key" data-key="9">9</button>
+            <button type="button" class="pin-key pin-key--ghost" data-key="clear">C</button>
+            <button type="button" class="pin-key" data-key="0">0</button>
+            <button type="button" class="pin-key pin-key--ghost" data-key="back">⌫</button>
+          </div>
         </div>
 
-        <div class="pin-pad" id="pinPad">
-          <button type="button" class="pin-key" data-key="1">1</button>
-          <button type="button" class="pin-key" data-key="2">2</button>
-          <button type="button" class="pin-key" data-key="3">3</button>
-          <button type="button" class="pin-key" data-key="4">4</button>
-          <button type="button" class="pin-key" data-key="5">5</button>
-          <button type="button" class="pin-key" data-key="6">6</button>
-          <button type="button" class="pin-key" data-key="7">7</button>
-          <button type="button" class="pin-key" data-key="8">8</button>
-          <button type="button" class="pin-key" data-key="9">9</button>
-          <button type="button" class="pin-key pin-key--ghost" data-key="clear">C</button>
-          <button type="button" class="pin-key" data-key="0">0</button>
-          <button type="button" class="pin-key pin-key--ghost" data-key="back">⌫</button>
+        <div class="settings-admin__apps-level" id="settingsAdminAppsLevel" hidden>
+          <p class="settings-admin__subtitle">Sichtbarkeit der Spiele</p>
+          <div class="admin-apps" id="adminApps"></div>
         </div>
-
-        <div class="admin-apps" id="adminApps" hidden></div>
       </div>
     </div>
   </div>
