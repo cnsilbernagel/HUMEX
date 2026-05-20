@@ -743,17 +743,43 @@ function resetAdminInput() {
 
 function renderAdminApps() {
   if (!adminApps) return;
-  adminApps.innerHTML = APPS.map((app) => `
-    <div class="admin-app-row">
-      <span class="admin-app-row__label">${app.icon} ${app.name}</span>
-      <button class="settings-switch admin-app-toggle" type="button" data-app-id="${app.id}" aria-pressed="${isAppVisible(app) ? 'true' : 'false'}" aria-label="Sichtbarkeit für ${app.name} umschalten">
-        <span class="settings-switch__track" aria-hidden="true">
-          <span class="settings-switch__thumb"></span>
-        </span>
-        <span class="settings-switch__state">${isAppVisible(app) ? 'Ein' : 'Aus'}</span>
-      </button>
-    </div>
-  `).join('');
+  adminApps.textContent = '';
+  const fragment = document.createDocumentFragment();
+
+  APPS.forEach((app) => {
+    const visible = isAppVisible(app);
+    const row = document.createElement('div');
+    row.className = 'admin-app-row';
+
+    const label = document.createElement('span');
+    label.className = 'admin-app-row__label';
+    label.textContent = `${app.icon} ${app.name}`;
+
+    const btn = document.createElement('button');
+    btn.className = 'settings-switch admin-app-toggle';
+    btn.type = 'button';
+    btn.dataset.appId = app.id;
+    btn.setAttribute('aria-pressed', visible ? 'true' : 'false');
+    btn.setAttribute('aria-label', `Sichtbarkeit für ${app.name} umschalten`);
+
+    const track = document.createElement('span');
+    track.className = 'settings-switch__track';
+    track.setAttribute('aria-hidden', 'true');
+
+    const thumb = document.createElement('span');
+    thumb.className = 'settings-switch__thumb';
+    track.appendChild(thumb);
+
+    const state = document.createElement('span');
+    state.className = 'settings-switch__state';
+    state.textContent = visible ? 'Ein' : 'Aus';
+
+    btn.append(track, state);
+    row.append(label, btn);
+    fragment.appendChild(row);
+  });
+
+  adminApps.appendChild(fragment);
 
   adminApps.querySelectorAll('.admin-app-toggle').forEach((btn) => {
     btn.addEventListener('pointerdown', (e) => {
