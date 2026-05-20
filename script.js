@@ -106,7 +106,7 @@ let playerCount = 4;
 let audioMuted = false;
 let currentDetailAppId = null;
 let adminPinInput = '';
-let adminLevel = 'pin';
+let currentAdminLevel = 'pin';
 let edgeLightEnabled = true;
 let hubMusicStarted = false;
 let hubMusicAudio = null;
@@ -719,14 +719,14 @@ function closeSettings() {
 }
 
 function showAdminPinLevel() {
-  adminLevel = 'pin';
+  currentAdminLevel = 'pin';
   if (adminTitle) adminTitle.textContent = 'Admin-Bereich';
   if (settingsAdminPinLevel) settingsAdminPinLevel.removeAttribute('hidden');
   if (settingsAdminAppsLevel) settingsAdminAppsLevel.setAttribute('hidden', '');
 }
 
 function showAdminAppsLevel() {
-  adminLevel = 'apps';
+  currentAdminLevel = 'apps';
   if (adminTitle) adminTitle.textContent = 'Admin-Einstellungen';
   if (settingsAdminPinLevel) settingsAdminPinLevel.setAttribute('hidden', '');
   if (settingsAdminAppsLevel) settingsAdminAppsLevel.removeAttribute('hidden');
@@ -734,7 +734,7 @@ function showAdminAppsLevel() {
 
 function resetAdminInput() {
   adminPinInput = '';
-  adminLevel = 'pin';
+  currentAdminLevel = 'pin';
   if (adminSubtitle) adminSubtitle.textContent = 'PIN eingeben';
   if (pinDots) {
     pinDots.querySelectorAll('.pin-dot').forEach((dot, idx) => {
@@ -748,7 +748,7 @@ function renderAdminApps() {
   adminApps.innerHTML = APPS.map((app) => `
     <div class="admin-app-row">
       <span class="admin-app-row__label">${app.icon} ${app.name}</span>
-      <button class="settings-switch admin-app-toggle" type="button" data-app-id="${app.id}" aria-pressed="${isAppVisible(app) ? 'true' : 'false'}" aria-label="${app.name}">
+      <button class="settings-switch admin-app-toggle" type="button" data-app-id="${app.id}" aria-pressed="${isAppVisible(app) ? 'true' : 'false'}" aria-label="Sichtbarkeit für ${app.name} umschalten">
         <span class="settings-switch__track" aria-hidden="true">
           <span class="settings-switch__thumb"></span>
         </span>
@@ -771,7 +771,7 @@ function renderAdminApps() {
 }
 
 function handlePinKey(key) {
-  if (adminLevel !== 'pin') return;
+  if (currentAdminLevel !== 'pin') return;
   if (key === 'clear') adminPinInput = '';
   else if (key === 'back') adminPinInput = adminPinInput.slice(0, -1);
   else if (/^\d$/.test(key) && adminPinInput.length < 4) adminPinInput += key;
@@ -860,7 +860,7 @@ function bindSettings() {
     adminBackBtn.addEventListener('pointerdown', (e) => {
       e.stopPropagation();
       playUiClick();
-      if (adminLevel === 'apps') {
+      if (currentAdminLevel === 'apps') {
         resetAdminInput();
         showAdminPinLevel();
       } else {
