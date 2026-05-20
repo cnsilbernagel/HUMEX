@@ -461,8 +461,6 @@ body.light-mode::before {
 }
 
 .settings-admin {
-  border-top: 1px solid var(--border);
-  padding-top: 10px;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -471,6 +469,16 @@ body.light-mode::before {
 }
 
 .settings-admin[hidden] { display: none; }
+
+.settings-admin__pin-level,
+.settings-admin__apps-level {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.settings-admin__pin-level[hidden],
+.settings-admin__apps-level[hidden] { display: none; }
 
 .settings-admin__head {
   display: flex;
@@ -561,15 +569,14 @@ body.light-mode::before {
   padding: 10px 12px;
 }
 
-.admin-app-toggle {
-  border: 1px solid var(--card-border);
-  background: var(--btn-bg-active);
+.admin-app-row__label {
+  font-size: clamp(0.88rem, 1.4vw, 1rem);
+  font-weight: 600;
   color: var(--text);
-  border-radius: 999px;
-  padding: 5px 12px;
-  font-size: 0.76rem;
-  font-weight: 700;
-  cursor: pointer;
+}
+
+.admin-app-toggle {
+  min-width: 90px;
 }
 
 .player-selector {

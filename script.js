@@ -105,8 +105,8 @@ let arenaH = 0;
 let playerCount = 4;
 let audioMuted = false;
 let currentDetailAppId = null;
-let settingsAdminOpen = false;
 let adminPinInput = '';
+let currentAdminLevel = 'pin';
 let edgeLightEnabled = true;
 let hubMusicStarted = false;
 let hubMusicAudio = null;
@@ -137,10 +137,13 @@ const edgeLightToggleState = document.getElementById('edgeLightToggleState');
 const adminOpenBtn = document.getElementById('adminOpenBtn');
 const settingsAdmin = document.getElementById('settingsAdmin');
 const settingsMain = document.getElementById('settingsMain');
+const settingsAdminPinLevel = document.getElementById('settingsAdminPinLevel');
+const settingsAdminAppsLevel = document.getElementById('settingsAdminAppsLevel');
 const pinDots = document.getElementById('pinDots');
 const pinPad = document.getElementById('pinPad');
 const adminSubtitle = document.getElementById('adminSubtitle');
 const adminApps = document.getElementById('adminApps');
+const adminTitle = document.getElementById('adminTitle');
 const adminBackBtn = document.getElementById('adminBackBtn');
 const settingsCloseX = document.getElementById('settingsCloseX');
 
@@ -694,15 +697,17 @@ function applyEdgeLight() {
 }
 
 function showAdminView() {
-  toggleSettingsView(true);
+  toggleSettingsView('admin');
   resetAdminInput();
+  showAdminPinLevel();
 }
 
 function showSettingsMain() {
-  toggleSettingsView(false);
+  toggleSettingsView('main');
 }
 
-function toggleSettingsView(showAdmin) {
+function toggleSettingsView(level) {
+  const showAdmin = level === 'admin';
   if (settingsMain) settingsMain.toggleAttribute('hidden', showAdmin);
   if (settingsAdmin) settingsAdmin.toggleAttribute('hidden', !showAdmin);
 }
@@ -712,11 +717,23 @@ function closeSettings() {
   showSettingsMain();
 }
 
+function showAdminPinLevel() {
+  currentAdminLevel = 'pin';
+  if (adminTitle) adminTitle.textContent = 'Admin-Bereich';
+  if (settingsAdminPinLevel) settingsAdminPinLevel.removeAttribute('hidden');
+  if (settingsAdminAppsLevel) settingsAdminAppsLevel.setAttribute('hidden', '');
+}
+
+function showAdminAppsLevel() {
+  currentAdminLevel = 'apps';
+  if (adminTitle) adminTitle.textContent = 'Admin-Einstellungen';
+  if (settingsAdminPinLevel) settingsAdminPinLevel.setAttribute('hidden', '');
+  if (settingsAdminAppsLevel) settingsAdminAppsLevel.removeAttribute('hidden');
+}
+
 function resetAdminInput() {
   adminPinInput = '';
-  settingsAdminOpen = false;
   if (adminSubtitle) adminSubtitle.textContent = 'PIN eingeben';
-  if (adminApps) adminApps.setAttribute('hidden', '');
   if (pinDots) {
     pinDots.querySelectorAll('.pin-dot').forEach((dot, idx) => {
       dot.classList.toggle('pin-dot--filled', idx < adminPinInput.length);
@@ -726,14 +743,43 @@ function resetAdminInput() {
 
 function renderAdminApps() {
   if (!adminApps) return;
-  adminApps.innerHTML = APPS.map((app) => `
-    <div class="admin-app-row">
-      <span>${app.icon} ${app.name}</span>
-      <button class="admin-app-toggle" type="button" data-app-id="${app.id}">
-        ${isAppVisible(app) ? 'Sichtbar' : 'Versteckt'}
-      </button>
-    </div>
-  `).join('');
+  adminApps.textContent = '';
+  const fragment = document.createDocumentFragment();
+
+  APPS.forEach((app) => {
+    const visible = isAppVisible(app);
+    const row = document.createElement('div');
+    row.className = 'admin-app-row';
+
+    const label = document.createElement('span');
+    label.className = 'admin-app-row__label';
+    label.textContent = `${app.icon} ${app.name}`;
+
+    const btn = document.createElement('button');
+    btn.className = 'settings-switch admin-app-toggle';
+    btn.type = 'button';
+    btn.dataset.appId = app.id;
+    btn.setAttribute('aria-pressed', visible ? 'true' : 'false');
+    btn.setAttribute('aria-label', `Sichtbarkeit für ${app.name} umschalten`);
+
+    const track = document.createElement('span');
+    track.className = 'settings-switch__track';
+    track.setAttribute('aria-hidden', 'true');
+
+    const thumb = document.createElement('span');
+    thumb.className = 'settings-switch__thumb';
+    track.appendChild(thumb);
+
+    const state = document.createElement('span');
+    state.className = 'settings-switch__state';
+    state.textContent = visible ? 'Ein' : 'Aus';
+
+    btn.append(track, state);
+    row.append(label, btn);
+    fragment.appendChild(row);
+  });
+
+  adminApps.appendChild(fragment);
 
   adminApps.querySelectorAll('.admin-app-toggle').forEach((btn) => {
     btn.addEventListener('pointerdown', (e) => {
@@ -749,7 +795,7 @@ function renderAdminApps() {
 }
 
 function handlePinKey(key) {
-  if (settingsAdminOpen) return;
+  if (currentAdminLevel !== 'pin') return;
   if (key === 'clear') adminPinInput = '';
   else if (key === 'back') adminPinInput = adminPinInput.slice(0, -1);
   else if (/^\d$/.test(key) && adminPinInput.length < 4) adminPinInput += key;
@@ -762,10 +808,8 @@ function handlePinKey(key) {
 
   if (adminPinInput.length === 4) {
     if (adminPinInput === ADMIN_PIN) {
-      settingsAdminOpen = true;
-      if (adminSubtitle) adminSubtitle.textContent = 'Sichtbarkeit der Spiele';
-      if (adminApps) adminApps.removeAttribute('hidden');
       renderAdminApps();
+      showAdminAppsLevel();
     } else {
       adminPinInput = '';
       if (adminSubtitle) adminSubtitle.textContent = 'Falscher PIN – erneut eingeben';
@@ -840,7 +884,12 @@ function bindSettings() {
     adminBackBtn.addEventListener('pointerdown', (e) => {
       e.stopPropagation();
       playUiClick();
-      showSettingsMain();
+      if (currentAdminLevel === 'apps') {
+        resetAdminInput();
+        showAdminPinLevel();
+      } else {
+        showSettingsMain();
+      }
     });
   }
 
