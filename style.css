@@ -26,10 +26,10 @@
   --bubble-shadow:    0 1px 6px rgba(0, 0, 0, 0.6);
   --panel-shadow:     0 24px 80px rgba(0, 0, 0, 0.7);
   --card-shadow:      0 32px 100px rgba(0, 0, 0, 0.8);
-  --edge-light-glow:  rgba(91, 108, 249, 0.42);
-  --edge-light-glow-2: rgba(176, 106, 249, 0.38);
-  --edge-light-border: rgba(255, 255, 255, 0.10);
-  --edge-light-gradient: conic-gradient(from 0deg, var(--accent), var(--accent2), #14b8a6, #f59e0b, var(--accent));
+  --edge-light-glow:  rgba(91, 108, 249, 0.95);
+  --edge-light-glow-2: rgba(176, 106, 249, 0.88);
+  --edge-light-border: rgba(255, 255, 255, 0.42);
+  --edge-light-gradient: linear-gradient(135deg, #7c8cff, #d66bff, #31ffe0, #ffd166, #7c8cff);
   --edge-light-duration: 8s;
 }
 
@@ -51,10 +51,10 @@ body.light-mode {
   --bubble-shadow:    0 1px 6px rgba(0, 0, 0, 0.25);
   --panel-shadow:     0 24px 80px rgba(91, 108, 249, 0.12);
   --card-shadow:      0 32px 100px rgba(91, 108, 249, 0.15);
-  --edge-light-glow:  rgba(91, 108, 249, 0.28);
-  --edge-light-glow-2: rgba(20, 184, 166, 0.24);
-  --edge-light-border: rgba(0, 0, 0, 0.08);
-  --edge-light-gradient: conic-gradient(from 0deg, var(--accent), var(--accent2), #14b8a6, #f59e0b, var(--accent));
+  --edge-light-glow:  rgba(91, 108, 249, 0.72);
+  --edge-light-glow-2: rgba(20, 184, 166, 0.62);
+  --edge-light-border: rgba(91, 108, 249, 0.42);
+  --edge-light-gradient: linear-gradient(135deg, #5b6cf9, #b06af9, #14b8a6, #f59e0b, #5b6cf9);
 }
 
 /* ── Base ───────────────────────────────────────────────────────────────────── */
@@ -88,21 +88,25 @@ body::before {
 body::after {
   content: '';
   position: fixed;
-  inset: 4px;
+  inset: 8px;
   border-radius: 24px;
-  padding: 4px;
-  border: 1px solid var(--edge-light-border);
-  background: var(--edge-light-gradient) border-box;
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
+  border: 2px solid rgba(255, 255, 255, 0.92);
+  background: transparent;
   box-shadow:
-    0 0 14px 1px var(--edge-light-glow),
-    0 0 32px 5px var(--edge-light-glow-2);
+    0 0 4px rgba(255, 255, 255, 1),
+    0 0 8px rgba(255, 255, 255, 0.88),
+    0 0 14px var(--edge-light-glow),
+    0 0 22px var(--edge-light-glow),
+    0 0 34px var(--edge-light-glow-2),
+    0 0 48px var(--edge-light-glow-2),
+    inset 0 0 4px rgba(255, 255, 255, 0.92),
+    inset 0 0 12px var(--edge-light-glow),
+    inset 0 0 24px var(--edge-light-glow-2);
   pointer-events: none;
-  z-index: 35;
-  opacity: 0.95;
-  animation: edgeLightFlow var(--edge-light-duration) linear infinite;
+  z-index: 999;
+  opacity: 1;
+  filter: saturate(1.4) brightness(1.15);
+  animation: edgeLightPulse 2.4s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate;
 }
 
 body.edge-light-disabled::after {
@@ -110,8 +114,27 @@ body.edge-light-disabled::after {
 }
 
 @keyframes edgeLightFlow {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
+  from { background-position: 0% 50%; }
+  to { background-position: 0% 50%; }
+}
+
+@keyframes edgeLightPulse {
+  0% {
+    opacity: 0.84;
+    filter: saturate(1.28) brightness(1.06);
+  }
+  35% {
+    opacity: 0.92;
+    filter: saturate(1.42) brightness(1.14);
+  }
+  70% {
+    opacity: 0.98;
+    filter: saturate(1.55) brightness(1.22);
+  }
+  100% {
+    opacity: 1;
+    filter: saturate(1.62) brightness(1.28);
+  }
 }
 
 body.light-mode::before {
