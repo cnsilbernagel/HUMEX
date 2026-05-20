@@ -87,6 +87,8 @@ const FRICTION        = 0.986;
 const RESTITUTION     = 0.72; // bounciness (0–1)
 const MAX_SPEED       = 28;
 const MIN_SPEED       = 0.08; // below this, zero velocity
+const HOVER_AMPLITUDE = 7;    // visual floating distance in px
+const HOVER_SPEED     = 0.0014; // visual floating speed
 const THROW_HISTORY   = 6;    // pointer positions kept for throw calculation
 const THROW_LOOKBACK  = 4;    // history frames to average for throw velocity
 const MS_PER_FRAME    = 1000 / 60; // target frame time (≈16.67 ms @ 60 fps)
@@ -110,6 +112,7 @@ let rafId = null;
 
 /** @type {{ app: object, x: number, y: number, vx: number, vy: number,
  *            r: number, el: HTMLElement, captured: number|null,
+ *            hoverPhase: number, hoverX: number, hoverY: number,
  *            history: Array, startX: number, startY: number, startT: number }[]} */
 const bubbles = [];
 
@@ -199,6 +202,9 @@ function createBubbles() {
       r,
       el:       null,
       captured: null,
+      hoverPhase: Math.random() * Math.PI * 2,
+      hoverX: Math.cos(angle) * HOVER_AMPLITUDE,
+      hoverY: Math.sin(angle) * HOVER_AMPLITUDE,
       history:  [],
       startX:   0,
       startY:   0,
@@ -411,6 +417,7 @@ function updatePhysics() {
   }
 }
 
+
 function resolveCollision(a, b) {
   const dx = b.x - a.x;
   const dy = b.y - a.y;
@@ -465,8 +472,19 @@ function resolveCollision(a, b) {
 }
 
 function renderBubbles() {
+  const now = performance.now();
+
   bubbles.forEach((b) => {
-    b.el.style.transform = `translate(${b.x - b.r}px, ${b.y - b.r}px)`;
+    let hoverX = 0;
+    let hoverY = 0;
+
+    if (b.captured === null) {
+      const t = now * HOVER_SPEED + b.hoverPhase;
+      hoverX = Math.cos(t) * b.hoverX;
+      hoverY = Math.sin(t * 1.23) * b.hoverY;
+    }
+
+    b.el.style.transform = `translate(${b.x - b.r + hoverX}px, ${b.y - b.r + hoverY}px)`;
   });
 }
 

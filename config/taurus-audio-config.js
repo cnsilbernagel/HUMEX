@@ -1,14 +1,14 @@
 'use strict';
 
 window.TAURUS_AUDIO_CONFIG = {
-  basePath: 'config/audio/',
+  basePath: '/ux-project/config/audio/',
   apps: {
     hub: {
       background_music: null,
       start_button: 'start-button.wav',
     },
     'circle-master': {
-      detail_voice: null,
+      detail_voice: 'start-button.wav',
     },
     'klischee-check': {
       detail_voice: null,
@@ -25,10 +25,10 @@ window.TAURUS_AUDIO_CONFIG = {
     'magazin-reader': {
       detail_voice: null,
     },
-    klangformen: {
+    'klangformen': {
       detail_voice: null,
     },
-    stroop-duell: {
+    'stroop-duell': {
       detail_voice: null,
     },
   },
