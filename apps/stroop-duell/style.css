@@ -72,6 +72,7 @@ html, body {
   color: #fff;
   cursor: pointer;
   background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+  touch-action: none;
 }
 
 .zone-btn--ghost {

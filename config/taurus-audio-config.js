@@ -5,6 +5,12 @@ window.TAURUS_AUDIO_CONFIG = {
   apps: {
     hub: {
       background_music: null,
+      background_music_track_1: 'homescreen-1.mp3',
+      background_music_track_2: 'homescreen-2.mp3',
+      background_music_tracks: [
+        { id: 'track-1', title: 'Ambient Pulse', file: 'background_music_track_1' },
+        { id: 'track-2', title: 'Neon Drift', file: 'background_music_track_2' },
+      ],
       start_button: 'start-button.wav',
       ui_click: 'ui-click.wav',
     },

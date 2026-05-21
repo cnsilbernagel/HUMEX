@@ -140,7 +140,7 @@ function resetZoom(zoneNum) {
  * The canvas is displayed at CSS size (`cssViewport`) but rendered internally
  * at high resolution for sharpness on large displays.
  */
-async function renderPdfPageToCanvas(page, canvas, cssViewport) {
+async function renderPdfPageToCanvas(page, canvas, cssViewport, shouldApply = () => true) {
   const cssW = Math.max(1, Math.floor(cssViewport.width));
   const cssH = Math.max(1, Math.floor(cssViewport.height));
 
@@ -161,28 +161,40 @@ async function renderPdfPageToCanvas(page, canvas, cssViewport) {
   }
 
   const renderViewport = page.getViewport({ scale: cssViewport.scale * quality });
-  const ctx = canvas.getContext('2d', { alpha: false, desynchronized: true });
+  const bufferCanvas = document.createElement('canvas');
+  const bufferCtx = bufferCanvas.getContext('2d', { alpha: false, desynchronized: true });
 
-  canvas.width  = Math.max(1, Math.floor(renderViewport.width));
-  canvas.height = Math.max(1, Math.floor(renderViewport.height));
+  bufferCanvas.width  = Math.max(1, Math.floor(renderViewport.width));
+  bufferCanvas.height = Math.max(1, Math.floor(renderViewport.height));
+  bufferCtx.setTransform(1, 0, 0, 1, 0, 0);
+  bufferCtx.imageSmoothingEnabled = true;
+  bufferCtx.imageSmoothingQuality = 'high';
+  bufferCtx.clearRect(0, 0, bufferCanvas.width, bufferCanvas.height);
 
+  await page.render({
+    canvasContext: bufferCtx,
+    viewport: renderViewport,
+    intent: 'display',
+    background: 'rgb(255,255,255)',
+  }).promise;
+
+  if (!shouldApply()) return false;
+
+  const targetCtx = canvas.getContext('2d', { alpha: false, desynchronized: true });
+  canvas.width  = bufferCanvas.width;
+  canvas.height = bufferCanvas.height;
   canvas.style.width  = `${cssW}px`;
   canvas.style.height = `${cssH}px`;
   canvas.style.imageRendering = 'auto';
   canvas.style.transform = 'translateZ(0)';
   canvas.style.backfaceVisibility = 'hidden';
 
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = 'high';
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-  await page.render({
-    canvasContext: ctx,
-    viewport: renderViewport,
-    intent: 'display',
-    background: 'rgb(255,255,255)',
-  }).promise;
+  targetCtx.setTransform(1, 0, 0, 1, 0, 0);
+  targetCtx.imageSmoothingEnabled = true;
+  targetCtx.imageSmoothingQuality = 'high';
+  targetCtx.clearRect(0, 0, canvas.width, canvas.height);
+  targetCtx.drawImage(bufferCanvas, 0, 0);
+  return true;
 }
 
 /**
@@ -463,7 +475,13 @@ async function renderSpread(zoneNum, spreadIdx) {
     const scale    = Math.min(areaW / unscaled.width, areaH / unscaled.height) * 0.985;
     const viewport = page.getViewport({ scale });
 
-    await renderPdfPageToCanvas(page, canvasLeft, viewport);
+    const didRender = await renderPdfPageToCanvas(
+      page,
+      canvasLeft,
+      viewport,
+      () => renderId === z.renderSerial && !!z.pdfDoc
+    );
+    if (!didRender || renderId !== z.renderSerial || !z.pdfDoc) return;
 
   } else {
     /* Show right canvas – each page gets roughly half the available width */
@@ -480,14 +498,25 @@ async function renderSpread(zoneNum, spreadIdx) {
     const scale    = Math.min(halfW / unscaled.width, areaH / unscaled.height) * 0.985;
     const vpLeft   = pageLeft.getViewport({ scale });
 
-    await renderPdfPageToCanvas(pageLeft, canvasLeft, vpLeft);
-    if (renderId !== z.renderSerial || !z.pdfDoc) return;
+    const leftRendered = await renderPdfPageToCanvas(
+      pageLeft,
+      canvasLeft,
+      vpLeft,
+      () => renderId === z.renderSerial && !!z.pdfDoc
+    );
+    if (!leftRendered || renderId !== z.renderSerial || !z.pdfDoc) return;
 
     const pageRight = await z.pdfDoc.getPage(spread.pages[1]);
     if (renderId !== z.renderSerial || !z.pdfDoc) return;
 
     const vpRight = pageRight.getViewport({ scale });
-    await renderPdfPageToCanvas(pageRight, canvasRight, vpRight);
+    const rightRendered = await renderPdfPageToCanvas(
+      pageRight,
+      canvasRight,
+      vpRight,
+      () => renderId === z.renderSerial && !!z.pdfDoc
+    );
+    if (!rightRendered || renderId !== z.renderSerial || !z.pdfDoc) return;
   }
 
   applyZoomTransform(zoneNum);
