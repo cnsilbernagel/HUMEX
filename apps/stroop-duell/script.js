@@ -20,7 +20,8 @@ const COLORS = [
   { name: 'GELB', value: '#eab308' },
 ];
 
-const TOTAL_ROUNDS = 12;
+const TOTAL_ROUNDS = 20;
+const DIFFICULTY_ROUND = 10;
 const ROUND_MS = 5000;
 
 let round = 0;
@@ -30,7 +31,7 @@ let timer = null;
 
 const stats = {};
 PLAYERS.forEach(({ id }) => {
-  stats[id] = { correct: 0, total: 0, reactionSum: 0, answered: false };
+  stats[id] = { correct: 0, total: 0, reactionSum: 0, reactionTotal: 0, answered: false };
 });
 
 const $id = (id) => document.getElementById(id);
@@ -55,8 +56,36 @@ function buildZone(player) {
     <div class="zone-status" id="status${player.id}">Warte auf Runde…</div>
   `;
 
-  $id(`match${player.id}`)?.addEventListener('click', () => submit(player.id, true));
-  $id(`mismatch${player.id}`)?.addEventListener('click', () => submit(player.id, false));
+  const matchBtn = $id(`match${player.id}`);
+  const mismatchBtn = $id(`mismatch${player.id}`);
+  if (matchBtn) {
+    matchBtn.addEventListener('pointerdown', () => {
+      submit(player.id, true);
+    });
+  }
+  if (mismatchBtn) {
+    mismatchBtn.addEventListener('pointerdown', () => {
+      submit(player.id, false);
+    });
+  }
+}
+
+function applyDifficultyColors(playerId) {
+  const matchBtn = $id(`match${playerId}`);
+  const mismatchBtn = $id(`mismatch${playerId}`);
+  if (!matchBtn || !mismatchBtn) return;
+
+  if (round < DIFFICULTY_ROUND) {
+    matchBtn.style.color = '#ffffff';
+    mismatchBtn.style.color = '#ffffff';
+    return;
+  }
+
+  const first = COLORS[Math.floor(Math.random() * COLORS.length)];
+  const remaining = COLORS.filter((c) => c.name !== first.name);
+  const second = remaining[Math.floor(Math.random() * remaining.length)];
+  matchBtn.style.color = first.value;
+  mismatchBtn.style.color = second.value;
 }
 
 function setZonePrompt(playerId, prompt) {
@@ -68,6 +97,7 @@ function setZonePrompt(playerId, prompt) {
   }
   if (statusEl) statusEl.textContent = 'Tippe so schnell wie möglich.';
   stats[playerId].answered = false;
+  applyDifficultyColors(playerId);
 }
 
 function setZoneLocked(playerId, text) {
@@ -108,6 +138,7 @@ function submit(playerId, answerMatch) {
   const rt = performance.now() - roundStart;
   const correct = answerMatch === item.isMatch;
   stats[playerId].total += 1;
+  stats[playerId].reactionTotal += rt;
   if (correct) {
     stats[playerId].correct += 1;
     stats[playerId].reactionSum += rt;
@@ -124,6 +155,7 @@ function evaluateRound() {
   PLAYERS.forEach(({ id }) => {
     if (!roundState[id].answered) {
       stats[id].total += 1;
+      stats[id].reactionTotal += ROUND_MS;
       setZoneLocked(id, 'Zeit abgelaufen');
     }
   });
@@ -135,15 +167,14 @@ function finishGame() {
   $id('roundTimer').textContent = 'Fertig';
   const ranked = PLAYERS.map(({ id }) => {
     const s = stats[id];
-    const accuracy = s.total ? Math.round((s.correct / s.total) * 100) : 0;
-    const avgRt = s.correct ? Math.round(s.reactionSum / s.correct) : null;
-    return { id, accuracy, avgRt };
-  }).sort((a, b) => (b.accuracy - a.accuracy) || ((a.avgRt ?? 999999) - (b.avgRt ?? 999999)));
+    const totalReactionTime = Math.round(s.reactionTotal);
+    return { id, correct: s.correct, totalReactionTime };
+  }).sort((a, b) => (b.correct - a.correct) || (a.totalReactionTime - b.totalReactionTime));
 
   $id('resultGrid').innerHTML = ranked.map((r, i) => `
     <div class="result-item">
       <span>${i + 1}. Spieler ${r.id}</span>
-      <span>${r.accuracy}% · ${r.avgRt === null ? '–' : `${r.avgRt}ms`}</span>
+      <span>${r.correct} richtig · ${r.totalReactionTime}ms</span>
     </div>
   `).join('');
 

@@ -31,7 +31,7 @@ body.taurus-players-3 .cm-layout,
 body.taurus-players-3 .ks-layout,
 body.taurus-players-3 .sd-layout {
   grid-template-areas:
-    ".      .       zone3"
+    ".      zone3   ."
     ".      center  ."
     "zone2  .       zone1";
 }
@@ -62,11 +62,11 @@ body.taurus-players-2 .zone--1 {
 body.taurus-players-3 .fl-layout,
 body.taurus-players-3 .ep-layout,
 body.taurus-players-3 .mr-layout {
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1fr 1fr 1fr;
   grid-template-rows: 1fr 1fr;
   grid-template-areas:
-    ". zone3"
-    "zone2 zone1";
+    ". zone3 ."
+    "zone2 . zone1";
 }
 
 /* Hide center space-only columns where needed */
