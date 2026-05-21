@@ -110,7 +110,7 @@ let adminPinInput = '';
 let currentSettingsLayer = 'main';
 let edgeLightEnabled = true;
 let hubMusicChoice = 'none';
-let hubMusicStarted = true;
+let hubMusicStarted = false;
 let hubMusicAudio = null;
 let rafId = null;
 
@@ -690,11 +690,13 @@ function cycleHubMusic(direction) {
 
 function bindGlobalAudioStart() {
   const start = () => {
+    if (hubMusicStarted) return;
+    hubMusicStarted = true;
     syncHubBackgroundMusic();
     window.removeEventListener('pointerdown', start, true);
   };
   window.addEventListener('pointerdown', start, { once: true, capture: true });
-  syncHubBackgroundMusic();
+  requestAnimationFrame(start);
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════

@@ -170,6 +170,7 @@ async function renderPdfPageToCanvas(page, canvas, cssViewport, shouldApply = ()
   bufferCtx.imageSmoothingEnabled = true;
   bufferCtx.imageSmoothingQuality = 'high';
   bufferCtx.clearRect(0, 0, bufferCanvas.width, bufferCanvas.height);
+  if (!shouldApply()) return false;
 
   await page.render({
     canvasContext: bufferCtx,

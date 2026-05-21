@@ -84,10 +84,8 @@ function applyDifficultyColors(playerId) {
   }
 
   const first = COLORS[Math.floor(Math.random() * COLORS.length)];
-  let second = COLORS[Math.floor(Math.random() * COLORS.length)];
-  if (second.name === first.name) {
-    second = COLORS[(COLORS.findIndex((c) => c.name === first.name) + 1) % COLORS.length];
-  }
+  const remaining = COLORS.filter((c) => c.name !== first.name);
+  const second = remaining[Math.floor(Math.random() * remaining.length)];
   matchBtn.style.color = first.value;
   mismatchBtn.style.color = second.value;
 }
