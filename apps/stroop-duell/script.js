@@ -169,14 +169,14 @@ function finishGame() {
   $id('roundTimer').textContent = 'Fertig';
   const ranked = PLAYERS.map(({ id }) => {
     const s = stats[id];
-    const totalRt = Math.round(s.reactionTotal);
-    return { id, correct: s.correct, totalRt };
-  }).sort((a, b) => (b.correct - a.correct) || (a.totalRt - b.totalRt));
+    const totalReactionTime = Math.round(s.reactionTotal);
+    return { id, correct: s.correct, totalReactionTime };
+  }).sort((a, b) => (b.correct - a.correct) || (a.totalReactionTime - b.totalReactionTime));
 
   $id('resultGrid').innerHTML = ranked.map((r, i) => `
     <div class="result-item">
       <span>${i + 1}. Spieler ${r.id}</span>
-      <span>${r.correct} richtig · ${r.totalRt}ms</span>
+      <span>${r.correct} richtig · ${r.totalReactionTime}ms</span>
     </div>
   `).join('');
 
