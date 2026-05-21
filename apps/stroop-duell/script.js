@@ -59,16 +59,14 @@ function buildZone(player) {
   const matchBtn = $id(`match${player.id}`);
   const mismatchBtn = $id(`mismatch${player.id}`);
   if (matchBtn) {
-    matchBtn.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
+    matchBtn.addEventListener('pointerdown', () => {
       submit(player.id, true);
-    }, { passive: false });
+    });
   }
   if (mismatchBtn) {
-    mismatchBtn.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
+    mismatchBtn.addEventListener('pointerdown', () => {
       submit(player.id, false);
-    }, { passive: false });
+    });
   }
 }
 
