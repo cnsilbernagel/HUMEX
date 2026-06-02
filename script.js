@@ -97,7 +97,6 @@ const TAP_TIME_MS     = 350;  // max duration to be counted as a tap
 const SAFE_PADDING    = 12;   // minimum distance from arena edge (px)
 const VISIBLE_APPS_KEY = 'taurus_visible_apps';
 const EDGE_LIGHT_KEY = 'taurus_edge_light';
-const HUB_MUSIC_KEY = 'taurus_hub_music';
 const ADMIN_PIN = '0000';
 
 /* ── State ───────────────────────────────────────────────────────────────── */
@@ -106,11 +105,10 @@ let arenaH = 0;
 let playerCount = 4;
 let audioMuted = false;
 let currentDetailAppId = null;
+let settingsAdminOpen = false;
 let adminPinInput = '';
-let currentSettingsLayer = 'main';
 let edgeLightEnabled = true;
-let hubMusicChoice = 'none';
-let hubMusicStarted = true;
+let hubMusicStarted = false;
 let hubMusicAudio = null;
 let rafId = null;
 
@@ -136,20 +134,16 @@ const audioToggle    = document.getElementById('audioToggle');
 const audioToggleState = document.getElementById('audioToggleState');
 const edgeLightToggle = document.getElementById('edgeLightToggle');
 const edgeLightToggleState = document.getElementById('edgeLightToggleState');
-const hubMusicLabel = document.getElementById('hubMusicLabel');
-const hubMusicPrev = document.getElementById('hubMusicPrev');
-const hubMusicNext = document.getElementById('hubMusicNext');
 const adminOpenBtn = document.getElementById('adminOpenBtn');
-const settingsAdminPin = document.getElementById('settingsAdminPin');
-const settingsAdminApps = document.getElementById('settingsAdminApps');
+const settingsAdmin = document.getElementById('settingsAdmin');
 const settingsMain = document.getElementById('settingsMain');
 const pinDots = document.getElementById('pinDots');
 const pinPad = document.getElementById('pinPad');
+const adminPinScreen = document.getElementById('adminPinScreen');
+const adminAppsScreen = document.getElementById('adminAppsScreen');
 const adminSubtitle = document.getElementById('adminSubtitle');
-const adminPinError = document.getElementById('adminPinError');
 const adminApps = document.getElementById('adminApps');
-const adminPinBackBtn = document.getElementById('adminPinBackBtn');
-const adminAppsBackBtn = document.getElementById('adminAppsBackBtn');
+const adminBackBtn = document.getElementById('adminBackBtn');
 const settingsCloseX = document.getElementById('settingsCloseX');
 
 /* ═══════════════════════════════════════════════════════════════════════════
@@ -626,8 +620,7 @@ function updateThemeBtn() {
 }
 
 function syncHubBackgroundMusic() {
-  const track = getSelectedHubMusicTrack();
-  const src = track?.file ? window.TaurusAudio?.resolveAudioFile?.('hub', track.file) : null;
+  const src = window.TaurusAudio?.resolveAudioFile?.('hub', 'background_music');
   if (!src || audioMuted) {
     if (hubMusicAudio) {
       hubMusicAudio.pause();
@@ -640,11 +633,6 @@ function syncHubBackgroundMusic() {
     hubMusicAudio = new Audio(src);
     hubMusicAudio.loop = true;
     hubMusicAudio.volume = 0.42;
-  } else if (hubMusicAudio.src !== src) {
-    hubMusicAudio.pause();
-    hubMusicAudio = new Audio(src);
-    hubMusicAudio.loop = true;
-    hubMusicAudio.volume = 0.42;
   }
 
   if (hubMusicStarted) {
@@ -652,48 +640,13 @@ function syncHubBackgroundMusic() {
   }
 }
 
-function getHubMusicTracks() {
-  const tracks = window.TAURUS_AUDIO_CONFIG?.apps?.hub?.background_music_tracks;
-  if (!Array.isArray(tracks)) return [];
-  return tracks
-    .filter((item) => item && typeof item.id === 'string' && typeof item.file === 'string')
-    .map((item) => ({
-      id: item.id,
-      title: typeof item.title === 'string' && item.title.trim() ? item.title.trim() : item.id,
-      file: item.file,
-    }));
-}
-
-function getHubMusicOptions() {
-  return [{ id: 'none', title: 'Keine Musik', file: null }, ...getHubMusicTracks()];
-}
-
-function getSelectedHubMusicTrack() {
-  const options = getHubMusicOptions();
-  return options.find((item) => item.id === hubMusicChoice) || options[0];
-}
-
-function updateHubMusicUI() {
-  if (!hubMusicLabel) return;
-  hubMusicLabel.textContent = getSelectedHubMusicTrack().title;
-}
-
-function cycleHubMusic(direction) {
-  const options = getHubMusicOptions();
-  const currentIndex = Math.max(0, options.findIndex((item) => item.id === hubMusicChoice));
-  const nextIndex = (currentIndex + direction + options.length) % options.length;
-  hubMusicChoice = options[nextIndex].id;
-  saveSettings();
-  updateHubMusicUI();
-  syncHubBackgroundMusic();
-}
-
 function bindGlobalAudioStart() {
   const start = () => {
     hubMusicStarted = true;
     syncHubBackgroundMusic();
+    window.removeEventListener('pointerdown', start);
   };
-  window.addEventListener('pointerdown', start, { capture: true });
+  window.addEventListener('pointerdown', start, { once: true });
   syncHubBackgroundMusic();
 }
 
@@ -711,10 +664,6 @@ function loadSettings() {
 
   const edgeStored = localStorage.getItem(EDGE_LIGHT_KEY);
   edgeLightEnabled = edgeStored === null ? true : edgeStored !== '0';
-
-  const musicOptions = getHubMusicOptions();
-  const storedMusic = localStorage.getItem(HUB_MUSIC_KEY);
-  hubMusicChoice = musicOptions.some((item) => item.id === storedMusic) ? storedMusic : musicOptions[0].id;
 }
 
 function saveSettings() {
@@ -725,7 +674,6 @@ function saveSettings() {
   else localStorage.setItem('taurus_audio_muted', audioMuted ? '1' : '0');
 
   localStorage.setItem(EDGE_LIGHT_KEY, edgeLightEnabled ? '1' : '0');
-  localStorage.setItem(HUB_MUSIC_KEY, hubMusicChoice);
 }
 
 function updateAudioUI() {
@@ -748,85 +696,74 @@ function applyEdgeLight() {
 }
 
 function showAdminView() {
+  settingsAdminOpen = false;
   toggleSettingsView('pin');
   resetAdminInput();
 }
 
 function showSettingsMain() {
+  settingsAdminOpen = false;
   toggleSettingsView('main');
 }
 
-function toggleSettingsView(level) {
-  currentSettingsLayer = level;
-  if (settingsMain) settingsMain.toggleAttribute('hidden', level !== 'main');
-  if (settingsAdminPin) settingsAdminPin.toggleAttribute('hidden', level !== 'pin');
-  if (settingsAdminApps) settingsAdminApps.toggleAttribute('hidden', level !== 'apps');
+function toggleSettingsView(view) {
+  const showMain = view === 'main';
+  const showAdmin = view === 'admin';
+  const showPin = view === 'pin';
+
+  // Haupt-Ebene (Main)
+  if (settingsMain) settingsMain.toggleAttribute('hidden', !showMain);
+
+  // Admin-Ebene
+  if (settingsAdmin) settingsAdmin.toggleAttribute('hidden', !showAdmin);
+
+  // PIN-Ebene
+  if (adminPinScreen) adminPinScreen.toggleAttribute('hidden', !showPin);
+
+  // Zurück-Pfeil anzeigen, wenn nicht auf der Haupt-Ebene
+  if (settingsBackButton) settingsBackButton.toggleAttribute('hidden', showMain);
+
+  // Admin-spezifische Inhalte
+  if (adminSubtitle) {
+    adminSubtitle.textContent = showAdmin
+      ? 'Admin-Einstellungen'
+      : showPin
+      ? 'PIN eingeben'
+      : '';
+  }
 }
 
 function closeSettings() {
   settingsOverlay.setAttribute('hidden', '');
-  resetAdminInput();
   showSettingsMain();
 }
 
-function showAdminAppsLevel() {
-  toggleSettingsView('apps');
-}
-
 function resetAdminInput() {
-  adminPinInput = '';
-  if (adminSubtitle) adminSubtitle.textContent = 'PIN eingeben';
-  if (adminPinError) adminPinError.setAttribute('hidden', '');
-  if (pinDots) {
-    pinDots.querySelectorAll('.pin-dot').forEach((dot, idx) => {
-      dot.classList.toggle('pin-dot--filled', idx < adminPinInput.length);
-    });
-  }
+  // Reset logic for admin input (e.g., clear PIN fields)
+  if (pinDots) pinDots.textContent = '';
 }
 
 function renderAdminApps() {
   if (!adminApps) return;
-  adminApps.textContent = '';
-  const fragment = document.createDocumentFragment();
-
-  APPS.forEach((app) => {
+  adminApps.innerHTML = APPS.map((app) => {
     const visible = isAppVisible(app);
-    const row = document.createElement('div');
-    row.className = 'admin-app-row';
-
-    const label = document.createElement('span');
-    label.className = 'admin-app-row__label';
-    label.textContent = `${app.icon} ${app.name}`;
-
-    const btn = document.createElement('button');
-    btn.className = 'settings-switch admin-app-toggle';
-    btn.type = 'button';
-    btn.dataset.appId = app.id;
-    btn.setAttribute('aria-pressed', visible ? 'true' : 'false');
-    btn.setAttribute('aria-label', `Sichtbarkeit für ${app.name} umschalten`);
-
-    const track = document.createElement('span');
-    track.className = 'settings-switch__track';
-    track.setAttribute('aria-hidden', 'true');
-
-    const thumb = document.createElement('span');
-    thumb.className = 'settings-switch__thumb';
-    track.appendChild(thumb);
-
-    const state = document.createElement('span');
-    state.className = 'settings-switch__state';
-    state.textContent = visible ? 'Ein' : 'Aus';
-
-    btn.append(track, state);
-    row.append(label, btn);
-    fragment.appendChild(row);
-  });
-
-  adminApps.appendChild(fragment);
+    return `
+      <div class="admin-app-row">
+        <span>${app.icon} ${app.name}</span>
+        <button class="settings-switch admin-app-toggle" type="button" data-app-id="${app.id}" aria-pressed="${visible ? 'true' : 'false'}" aria-label="${app.name} ${visible ? 'verstecken' : 'anzeigen'}">
+          <span class="settings-switch__track" aria-hidden="true">
+            <span class="settings-switch__thumb"></span>
+          </span>
+          <span class="settings-switch__state">${visible ? 'Ein' : 'Aus'}</span>
+        </button>
+      </div>
+    `;
+  }).join('');
 
   adminApps.querySelectorAll('.admin-app-toggle').forEach((btn) => {
     btn.addEventListener('pointerdown', (e) => {
       e.stopPropagation();
+      playUiClick();
       const appId = btn.dataset.appId;
       const app = APPS.find((a) => a.id === appId);
       if (!app) return;
@@ -838,8 +775,7 @@ function renderAdminApps() {
 }
 
 function handlePinKey(key) {
-  if (currentSettingsLayer !== 'pin') return;
-  if (adminPinError) adminPinError.setAttribute('hidden', '');
+  if (settingsAdminOpen) return;
   if (key === 'clear') adminPinInput = '';
   else if (key === 'back') adminPinInput = adminPinInput.slice(0, -1);
   else if (/^\d$/.test(key) && adminPinInput.length < 4) adminPinInput += key;
@@ -852,12 +788,12 @@ function handlePinKey(key) {
 
   if (adminPinInput.length === 4) {
     if (adminPinInput === ADMIN_PIN) {
+      settingsAdminOpen = true;
       renderAdminApps();
-      showAdminAppsLevel();
+      toggleSettingsView('apps');
     } else {
       adminPinInput = '';
-      if (adminSubtitle) adminSubtitle.textContent = 'PIN eingeben';
-      if (adminPinError) adminPinError.removeAttribute('hidden');
+      if (adminSubtitle) adminSubtitle.textContent = 'Falscher PIN – erneut eingeben';
       if (pinDots) {
         pinDots.querySelectorAll('.pin-dot').forEach((dot) => dot.classList.remove('pin-dot--filled'));
       }
@@ -872,7 +808,6 @@ function bindSettings() {
     showSettingsMain();
     updateAudioUI();
     updateEdgeLightUI();
-    updateHubMusicUI();
     settingsOverlay.removeAttribute('hidden');
   });
 
@@ -918,20 +853,7 @@ function bindSettings() {
     });
   }
 
-  if (hubMusicPrev && hubMusicNext) {
-    hubMusicPrev.addEventListener('pointerdown', (e) => {
-      e.stopPropagation();
-      playUiClick();
-      cycleHubMusic(-1);
-    });
-    hubMusicNext.addEventListener('pointerdown', (e) => {
-      e.stopPropagation();
-      playUiClick();
-      cycleHubMusic(1);
-    });
-  }
-
-  if (adminOpenBtn && settingsAdminPin) {
+  if (adminOpenBtn && settingsAdmin) {
     adminOpenBtn.addEventListener('pointerdown', (e) => {
       e.stopPropagation();
       playUiClick();
@@ -939,20 +861,17 @@ function bindSettings() {
     });
   }
 
-  if (adminPinBackBtn) {
-    adminPinBackBtn.addEventListener('pointerdown', (e) => {
+  if (adminBackBtn) {
+    adminBackBtn.addEventListener('pointerdown', (e) => {
       e.stopPropagation();
       playUiClick();
-      showSettingsMain();
-    });
-  }
-
-  if (adminAppsBackBtn) {
-    adminAppsBackBtn.addEventListener('pointerdown', (e) => {
-      e.stopPropagation();
-      playUiClick();
-      resetAdminInput();
-      showSettingsMain();
+      if (settingsAdminOpen) {
+        settingsAdminOpen = false;
+        resetAdminInput();
+        toggleSettingsView('pin');
+      } else {
+        showSettingsMain();
+      }
     });
   }
 
