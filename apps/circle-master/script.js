@@ -5,7 +5,8 @@ const COUNTDOWN_FROM = 3;
 const MIN_POINTS = 28;
 const MIN_RADIUS_CSS = 22;
 const MAX_CLOSURE_R = 2.2;
-// 72 bins = 5° resolution across 360°, good trade-off between precision and stability for freehand input.
+const TIMER_WARNING_THRESHOLD = 10;
+// 72 bins = 5° resolution across 360°, used to sample radial distance per angle segment for harmonic shape matching.
 const HARMONIC_ANALYSIS_BINS = 72;
 const HARMONIC_EPSILON = 1e-6;
 
@@ -35,32 +36,13 @@ const LEVELS = [
     analyzer: analyzeCircle,
     shape: 'circle',
   },
-  {
-    key: 'square',
-    name: 'Quadrat',
-    subtitle: 'Zeichne in 90 Sekunden ein möglichst perfektes Quadrat!',
-    hint: '□',
-    clearOnDown: false,
-    analyzer: (points) => analyzeRegularPolygon(points, 4),
-    shape: 'square',
-    sides: 4,
-  },
-  {
-    key: 'triangle',
-    name: 'Dreieck',
-    subtitle: 'Zeichne in 90 Sekunden ein möglichst perfektes Dreieck!',
-    hint: '△',
-    clearOnDown: false,
-    analyzer: (points) => analyzeRegularPolygon(points, 3),
-    shape: 'triangle',
-    sides: 3,
-  },
 ];
 
 let currentLevelIndex = 0;
 let gamePhase = 'countdown';
 let timerHandle = null;
 let timeLeft = GAME_DURATION;
+let lastTimerWarningSecond = null;
 
 const levelResults = {};
 LEVELS.forEach((level) => {
@@ -84,14 +66,17 @@ PLAYERS.forEach(({ id }) => {
 const $id = (id) => document.getElementById(id);
 
 document.addEventListener('DOMContentLoaded', () => {
-  requestAnimationFrame(() => {
+  const boot = () => {
     requestAnimationFrame(() => {
-      initCanvases();
-      setupPlayerButtons();
-      applyLevelUI();
-      startCountdown();
+      requestAnimationFrame(() => {
+        initCanvases();
+        setupPlayerButtons();
+        applyLevelUI();
+        startCountdown();
+      });
     });
-  });
+  };
+  Promise.resolve(window.TaurusRuntime?.awaitLaunchStart?.()).then(boot);
 
   $id('playAgainBtn')?.addEventListener('click', () => location.reload());
   $id('readyNextBtn')?.addEventListener('click', () => {
@@ -634,6 +619,7 @@ function startCountdown() {
 function startLevel() {
   gamePhase = 'playing';
   timeLeft = GAME_DURATION;
+  lastTimerWarningSecond = null;
   renderTimer();
 
   PLAYERS.forEach(({ id }) => {
@@ -655,7 +641,13 @@ function renderTimer() {
   const el = $id('cmTimer');
   if (!el) return;
   el.textContent = timeLeft;
-  if (timeLeft <= 10) el.classList.add('cm-timer--urgent');
+  if (timeLeft <= TIMER_WARNING_THRESHOLD) {
+    el.classList.add('cm-timer--urgent');
+    if (timeLeft > 0 && lastTimerWarningSecond !== timeLeft) {
+      lastTimerWarningSecond = timeLeft;
+      window.TaurusAudio?.playTimerWarning?.();
+    }
+  }
   else el.classList.remove('cm-timer--urgent');
 }
 

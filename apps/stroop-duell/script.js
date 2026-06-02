@@ -23,11 +23,13 @@ const COLORS = [
 const TOTAL_ROUNDS = 20;
 const DIFFICULTY_ROUND = 10;
 const ROUND_MS = 5000;
+const TIMER_WARNING_MS = 2000;
 
 let round = 0;
 let roundState = null;
 let roundStart = 0;
 let timer = null;
+let warnedThisRound = false;
 
 const stats = {};
 PLAYERS.forEach(({ id }) => {
@@ -117,6 +119,7 @@ function startRound() {
 
   $id('roundInfo').textContent = `Runde ${round} / ${TOTAL_ROUNDS}`;
   roundStart = performance.now();
+  warnedThisRound = false;
   clearInterval(timer);
   timer = setInterval(updateTimer, 50);
 }
@@ -124,6 +127,10 @@ function startRound() {
 function updateTimer() {
   const left = Math.max(0, ROUND_MS - (performance.now() - roundStart));
   $id('roundTimer').textContent = `${(left / 1000).toFixed(1)}s`;
+  if (!warnedThisRound && left <= TIMER_WARNING_MS && left > 0) {
+    warnedThisRound = true;
+    window.TaurusAudio?.playTimerWarning?.();
+  }
   if (left <= 0) {
     clearInterval(timer);
     evaluateRound();
@@ -187,4 +194,6 @@ function init() {
   startRound();
 }
 
-document.addEventListener('DOMContentLoaded', init);
+document.addEventListener('DOMContentLoaded', () => {
+  Promise.resolve(window.TaurusRuntime?.awaitLaunchStart?.()).then(init);
+});

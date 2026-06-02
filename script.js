@@ -41,12 +41,23 @@ const APPS = [
   {
     id:    'circle-master',
     icon:  '⭕',
-    name:  'Formen-Meister',
-    desc:  'Zeichnet Kreis, Quadrat und Dreieck. Nach jedem Level kommt direkt die Auswertung, dann geht es weiter.',
+    name:  'Kreis-Meister',
+    desc:  'Zeichnet in 90 Sekunden den perfektesten Kreis. Wer erreicht die höchste Genauigkeit?',
     href:  'apps/circle-master/',
     color: '#f43f5e',
     glow:  'rgba(244,63,94,0.55)',
     bg:    'rgba(244,63,94,0.18)',
+  },
+  {
+    id:    'formen-meister',
+    icon:  '◻️',
+    name:  'Formen-Meister',
+    desc:  'Zeichnet Kreis, Quadrat und Dreieck. Nach jedem Level kommt direkt die Auswertung, dann geht es weiter.',
+    href:  'apps/formen-meister/',
+    color: '#ec4899',
+    glow:  'rgba(236,72,153,0.55)',
+    bg:    'rgba(236,72,153,0.18)',
+    defaultVisible: false,
   },
   {
     id:    'klangformen',
@@ -95,6 +106,8 @@ const MS_PER_FRAME    = 1000 / 60; // target frame time (≈16.67 ms @ 60 fps)
 const TAP_DIST_PX     = 14;   // max drag distance to be counted as a tap
 const TAP_TIME_MS     = 350;  // max duration to be counted as a tap
 const SAFE_PADDING    = 12;   // minimum distance from arena edge (px)
+const LAUNCH_FADE_DURATION_MS = 3000;
+const BUBBLE_COLLISION_SOUND_THROTTLE_MS = 120;
 const VISIBLE_APPS_KEY = 'taurus_visible_apps';
 const EDGE_LIGHT_KEY = 'taurus_edge_light';
 const ADMIN_PIN = '0000';
@@ -110,7 +123,11 @@ let adminPinInput = '';
 let edgeLightEnabled = true;
 let hubMusicStarted = false;
 let hubMusicAudio = null;
+let gameMusicEnabled = true;
+let moderationVoiceEnabled = true;
 let rafId = null;
+let lastBubbleCollisionSound = 0;
+let bubbleCollisionSoundPending = false;
 
 /** @type {{ app: object, x: number, y: number, vx: number, vy: number,
  *            r: number, el: HTMLElement, captured: number|null,
@@ -134,6 +151,10 @@ const audioToggle    = document.getElementById('audioToggle');
 const audioToggleState = document.getElementById('audioToggleState');
 const edgeLightToggle = document.getElementById('edgeLightToggle');
 const edgeLightToggleState = document.getElementById('edgeLightToggleState');
+const gameMusicToggle = document.getElementById('gameMusicToggle');
+const gameMusicToggleState = document.getElementById('gameMusicToggleState');
+const moderationVoiceToggle = document.getElementById('moderationVoiceToggle');
+const moderationVoiceToggleState = document.getElementById('moderationVoiceToggleState');
 const adminOpenBtn = document.getElementById('adminOpenBtn');
 const settingsAdmin = document.getElementById('settingsAdmin');
 const settingsMain = document.getElementById('settingsMain');
@@ -144,6 +165,7 @@ const adminAppsScreen = document.getElementById('adminAppsScreen');
 const adminSubtitle = document.getElementById('adminSubtitle');
 const adminApps = document.getElementById('adminApps');
 const adminBackBtn = document.getElementById('adminBackBtn');
+const adminBackBtnApps = document.getElementById('adminBackBtnApps');
 const settingsCloseX = document.getElementById('settingsCloseX');
 
 /* ═══════════════════════════════════════════════════════════════════════════
@@ -305,6 +327,7 @@ function bindBubblePointer(bubble) {
     bubble.vx = 0;
     bubble.vy = 0;
     bubble.history = [{ x: e.clientX, y: e.clientY, t: bubble.startT }];
+    window.TaurusAudio?.playKey('hub', 'bubble_tap');
   }, { passive: false });
 
   el.addEventListener('pointermove', (e) => {
@@ -371,6 +394,7 @@ function finishCapture(bubble, e) {
 
   bubble.captured = null;
   el.releasePointerCapture(e.pointerId);
+  if (Math.hypot(bubble.vx, bubble.vy) > 4) maybePlayBubbleCollisionSound();
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
@@ -411,10 +435,10 @@ function updatePhysics() {
     const minY = b.r + SAFE_PADDING;
     const maxY = arenaH - b.r - SAFE_PADDING;
 
-    if (b.x < minX) { b.x = minX; b.vx =  Math.abs(b.vx) * RESTITUTION; }
-    if (b.x > maxX) { b.x = maxX; b.vx = -Math.abs(b.vx) * RESTITUTION; }
-    if (b.y < minY) { b.y = minY; b.vy =  Math.abs(b.vy) * RESTITUTION; }
-    if (b.y > maxY) { b.y = maxY; b.vy = -Math.abs(b.vy) * RESTITUTION; }
+    if (b.x < minX) { b.x = minX; b.vx =  Math.abs(b.vx) * RESTITUTION; maybePlayBubbleCollisionSound(); }
+    if (b.x > maxX) { b.x = maxX; b.vx = -Math.abs(b.vx) * RESTITUTION; maybePlayBubbleCollisionSound(); }
+    if (b.y < minY) { b.y = minY; b.vy =  Math.abs(b.vy) * RESTITUTION; maybePlayBubbleCollisionSound(); }
+    if (b.y > maxY) { b.y = maxY; b.vy = -Math.abs(b.vy) * RESTITUTION; maybePlayBubbleCollisionSound(); }
   }
 
   // 2. Bubble–bubble collisions (elastic)
@@ -477,6 +501,7 @@ function resolveCollision(a, b) {
       bubble.vy = (bubble.vy / spd) * MAX_SPEED;
     }
   });
+  maybePlayBubbleCollisionSound();
 }
 
 function renderBubbles() {
@@ -574,16 +599,37 @@ function bindDetail() {
       e.stopPropagation();
       playUiClick();
       if (!currentDetailAppId) return;
-      window.TaurusAudio?.playKey(currentDetailAppId, 'detail_voice');
+      window.TaurusAudio?.playKey(currentDetailAppId, 'detail_voice', { requiresModerationEnabled: true });
     });
   }
 
   if (detailLaunch) {
-    detailLaunch.addEventListener('pointerdown', () => {
+    detailLaunch.addEventListener('click', (e) => {
+      e.preventDefault();
+      if (!currentDetailAppId) return;
       playUiClick();
-      window.TaurusAudio?.playKey('hub', 'start_button');
+      runLaunchTransition(detailLaunch.href);
     });
   }
+}
+
+function runLaunchTransition(targetHref) {
+  const overlay = document.createElement('div');
+  overlay.style.cssText = `
+    position: fixed; inset: 0; z-index: 400; background: var(--bg); opacity: 0;
+    transition: opacity ${LAUNCH_FADE_DURATION_MS}ms ease;
+  `;
+  document.body.appendChild(overlay);
+  window.TaurusAudio?.playKey('hub', 'start_button');
+  fadeHubMusicTo(0, LAUNCH_FADE_DURATION_MS);
+  requestAnimationFrame(() => {
+    overlay.style.opacity = '1';
+  });
+  const url = new URL(targetHref, window.location.href);
+  url.searchParams.set('taurus_launch', '1');
+  setTimeout(() => {
+    window.location.href = url.toString();
+  }, LAUNCH_FADE_DURATION_MS);
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
@@ -650,6 +696,21 @@ function bindGlobalAudioStart() {
   syncHubBackgroundMusic();
 }
 
+function fadeHubMusicTo(targetVolume, durationMs = 3000) {
+  if (!hubMusicAudio) return;
+  const from = hubMusicAudio.volume;
+  const to = Math.max(0, Math.min(1, targetVolume));
+  const start = performance.now();
+
+  const step = () => {
+    const elapsed = performance.now() - start;
+    const t = Math.min(1, elapsed / durationMs);
+    hubMusicAudio.volume = from + (to - from) * t;
+    if (t < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
 /* ═══════════════════════════════════════════════════════════════════════════
    SETTINGS
 ═══════════════════════════════════════════════════════════════════════════ */
@@ -664,6 +725,9 @@ function loadSettings() {
 
   const edgeStored = localStorage.getItem(EDGE_LIGHT_KEY);
   edgeLightEnabled = edgeStored === null ? true : edgeStored !== '0';
+
+  gameMusicEnabled = window.TaurusRuntime?.isGameMusicEnabled?.() ?? (localStorage.getItem('taurus_game_music_enabled') !== '0');
+  moderationVoiceEnabled = window.TaurusRuntime?.isModerationVoiceEnabled?.() ?? (localStorage.getItem('taurus_moderation_voice_enabled') !== '0');
 }
 
 function saveSettings() {
@@ -674,6 +738,10 @@ function saveSettings() {
   else localStorage.setItem('taurus_audio_muted', audioMuted ? '1' : '0');
 
   localStorage.setItem(EDGE_LIGHT_KEY, edgeLightEnabled ? '1' : '0');
+  if (window.TaurusRuntime?.setGameMusicEnabled) window.TaurusRuntime.setGameMusicEnabled(gameMusicEnabled);
+  else localStorage.setItem('taurus_game_music_enabled', gameMusicEnabled ? '1' : '0');
+  if (window.TaurusRuntime?.setModerationVoiceEnabled) window.TaurusRuntime.setModerationVoiceEnabled(moderationVoiceEnabled);
+  else localStorage.setItem('taurus_moderation_voice_enabled', moderationVoiceEnabled ? '1' : '0');
 }
 
 function updateAudioUI() {
@@ -689,6 +757,20 @@ function updateEdgeLightUI() {
   edgeLightToggle.setAttribute('aria-pressed', edgeLightEnabled ? 'true' : 'false');
   edgeLightToggle.setAttribute('aria-label', edgeLightEnabled ? 'Randlicht deaktivieren' : 'Randlicht aktivieren');
   edgeLightToggleState.textContent = edgeLightEnabled ? 'Ein' : 'Aus';
+}
+
+function updateGameMusicUI() {
+  if (!gameMusicToggle || !gameMusicToggleState) return;
+  gameMusicToggle.setAttribute('aria-pressed', gameMusicEnabled ? 'true' : 'false');
+  gameMusicToggle.setAttribute('aria-label', gameMusicEnabled ? 'Spiel-Hintergrundmusik deaktivieren' : 'Spiel-Hintergrundmusik aktivieren');
+  gameMusicToggleState.textContent = gameMusicEnabled ? 'Ein' : 'Aus';
+}
+
+function updateModerationVoiceUI() {
+  if (!moderationVoiceToggle || !moderationVoiceToggleState) return;
+  moderationVoiceToggle.setAttribute('aria-pressed', moderationVoiceEnabled ? 'true' : 'false');
+  moderationVoiceToggle.setAttribute('aria-label', moderationVoiceEnabled ? 'Moderationsstimme deaktivieren' : 'Moderationsstimme aktivieren');
+  moderationVoiceToggleState.textContent = moderationVoiceEnabled ? 'Ein' : 'Aus';
 }
 
 function applyEdgeLight() {
@@ -708,25 +790,24 @@ function showSettingsMain() {
 
 function toggleSettingsView(view) {
   const showMain = view === 'main';
-  const showAdmin = view === 'admin';
+  const showAdminSection = view === 'admin' || view === 'pin' || view === 'apps';
   const showPin = view === 'pin';
+  const showApps = view === 'apps';
 
   // Haupt-Ebene (Main)
   if (settingsMain) settingsMain.toggleAttribute('hidden', !showMain);
 
   // Admin-Ebene
-  if (settingsAdmin) settingsAdmin.toggleAttribute('hidden', !showAdmin);
+  if (settingsAdmin) settingsAdmin.toggleAttribute('hidden', !showAdminSection);
 
   // PIN-Ebene
   if (adminPinScreen) adminPinScreen.toggleAttribute('hidden', !showPin);
-
-  // Zurück-Pfeil anzeigen, wenn nicht auf der Haupt-Ebene
-  if (settingsBackButton) settingsBackButton.toggleAttribute('hidden', showMain);
+  if (adminAppsScreen) adminAppsScreen.toggleAttribute('hidden', !showApps);
 
   // Admin-spezifische Inhalte
   if (adminSubtitle) {
     adminSubtitle.textContent = showAdmin
-      ? 'Admin-Einstellungen'
+      ? showApps ? 'Spiele verwalten' : 'Admin-Einstellungen'
       : showPin
       ? 'PIN eingeben'
       : '';
@@ -749,7 +830,7 @@ function renderAdminApps() {
     const visible = isAppVisible(app);
     return `
       <div class="admin-app-row">
-        <span>${app.icon} ${app.name}</span>
+        <span class="admin-app-row__label">${app.icon} ${app.name}</span>
         <button class="settings-switch admin-app-toggle" type="button" data-app-id="${app.id}" aria-pressed="${visible ? 'true' : 'false'}" aria-label="${app.name} ${visible ? 'verstecken' : 'anzeigen'}">
           <span class="settings-switch__track" aria-hidden="true">
             <span class="settings-switch__thumb"></span>
@@ -808,6 +889,8 @@ function bindSettings() {
     showSettingsMain();
     updateAudioUI();
     updateEdgeLightUI();
+    updateGameMusicUI();
+    updateModerationVoiceUI();
     settingsOverlay.removeAttribute('hidden');
   });
 
@@ -853,6 +936,28 @@ function bindSettings() {
     });
   }
 
+  if (gameMusicToggle) {
+    updateGameMusicUI();
+    gameMusicToggle.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      gameMusicEnabled = !gameMusicEnabled;
+      saveSettings();
+      playUiClick();
+      updateGameMusicUI();
+    });
+  }
+
+  if (moderationVoiceToggle) {
+    updateModerationVoiceUI();
+    moderationVoiceToggle.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      moderationVoiceEnabled = !moderationVoiceEnabled;
+      saveSettings();
+      playUiClick();
+      updateModerationVoiceUI();
+    });
+  }
+
   if (adminOpenBtn && settingsAdmin) {
     adminOpenBtn.addEventListener('pointerdown', (e) => {
       e.stopPropagation();
@@ -875,6 +980,16 @@ function bindSettings() {
     });
   }
 
+  if (adminBackBtnApps) {
+    adminBackBtnApps.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      playUiClick();
+      settingsAdminOpen = false;
+      resetAdminInput();
+      toggleSettingsView('pin');
+    });
+  }
+
   if (pinPad) {
     pinPad.querySelectorAll('.pin-key').forEach((btn) => {
       btn.addEventListener('pointerdown', (e) => {
@@ -888,6 +1003,20 @@ function bindSettings() {
 
 function playUiClick() {
   window.TaurusAudio?.playKey('hub', 'ui_click');
+}
+
+function maybePlayBubbleCollisionSound() {
+  const now = performance.now();
+  if (bubbleCollisionSoundPending) return;
+  if (now - lastBubbleCollisionSound < BUBBLE_COLLISION_SOUND_THROTTLE_MS) return;
+  bubbleCollisionSoundPending = true;
+  Promise.resolve(window.TaurusAudio?.playKey('hub', 'bubble_collision'))
+    .then((played) => {
+      if (played) lastBubbleCollisionSound = performance.now();
+    })
+    .finally(() => {
+      bubbleCollisionSoundPending = false;
+    });
 }
 
 /* ── Utility ─────────────────────────────────────────────────────────────── */
