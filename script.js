@@ -110,6 +110,7 @@ const LAUNCH_FADE_DURATION_MS = 3000;
 const BUBBLE_COLLISION_SOUND_THROTTLE_MS = 120;
 const VISIBLE_APPS_KEY = 'taurus_visible_apps';
 const EDGE_LIGHT_KEY = 'taurus_edge_light';
+const DETAIL_VOICE_KEY = 'taurus_detail_voice_enabled';
 const ADMIN_PIN = '0000';
 
 /* ── State ───────────────────────────────────────────────────────────────── */
@@ -121,6 +122,7 @@ let currentDetailAppId = null;
 let settingsAdminOpen = false;
 let adminPinInput = '';
 let edgeLightEnabled = true;
+let detailVoiceEnabled = false;
 let hubMusicStarted = false;
 let hubMusicAudio = null;
 let gameMusicEnabled = true;
@@ -140,6 +142,7 @@ const arena          = document.getElementById('bubbleArena');
 const settingsBtn    = document.getElementById('settingsBtn');
 const settingsOverlay = document.getElementById('settingsOverlay');
 const settingsClose  = document.getElementById('settingsClose');
+const settingsTitle  = document.getElementById('settingsTitle');
 const detailOverlay  = document.getElementById('detailOverlay');
 const detailClose    = document.getElementById('detailClose');
 const detailIcon     = document.getElementById('detailIcon');
@@ -544,6 +547,7 @@ function showDetail(app) {
   detailName.textContent   = app.name;
   detailDesc.textContent   = app.desc;
   detailLaunch.href        = app.href;
+  if (detailSpeak) detailSpeak.hidden = !detailVoiceEnabled;
   updateDetailPlayerUI();
 
   // Collapse player selector on open
@@ -725,6 +729,7 @@ function loadSettings() {
 
   const edgeStored = localStorage.getItem(EDGE_LIGHT_KEY);
   edgeLightEnabled = edgeStored === null ? true : edgeStored !== '0';
+  detailVoiceEnabled = localStorage.getItem(DETAIL_VOICE_KEY) === '1';
 
   gameMusicEnabled = window.TaurusRuntime?.isGameMusicEnabled?.() ?? (localStorage.getItem('taurus_game_music_enabled') !== '0');
   moderationVoiceEnabled = window.TaurusRuntime?.isModerationVoiceEnabled?.() ?? (localStorage.getItem('taurus_moderation_voice_enabled') !== '0');
@@ -738,6 +743,7 @@ function saveSettings() {
   else localStorage.setItem('taurus_audio_muted', audioMuted ? '1' : '0');
 
   localStorage.setItem(EDGE_LIGHT_KEY, edgeLightEnabled ? '1' : '0');
+  localStorage.setItem(DETAIL_VOICE_KEY, detailVoiceEnabled ? '1' : '0');
   if (window.TaurusRuntime?.setGameMusicEnabled) window.TaurusRuntime.setGameMusicEnabled(gameMusicEnabled);
   else localStorage.setItem('taurus_game_music_enabled', gameMusicEnabled ? '1' : '0');
   if (window.TaurusRuntime?.setModerationVoiceEnabled) window.TaurusRuntime.setModerationVoiceEnabled(moderationVoiceEnabled);
@@ -796,6 +802,8 @@ function toggleSettingsView(view) {
 
   // Haupt-Ebene (Main)
   if (settingsMain) settingsMain.toggleAttribute('hidden', !showMain);
+  if (settingsTitle) settingsTitle.toggleAttribute('hidden', !showMain);
+  if (settingsClose) settingsClose.toggleAttribute('hidden', !showMain);
 
   // Admin-Ebene
   if (settingsAdmin) settingsAdmin.toggleAttribute('hidden', !showAdminSection);
@@ -830,7 +838,17 @@ function resetAdminInput() {
 
 function renderAdminApps() {
   if (!adminApps) return;
-  adminApps.innerHTML = APPS.map((app) => {
+  adminApps.innerHTML = `
+    <div class="admin-app-row admin-app-row--feature">
+      <span class="admin-app-row__label">🔊 Detail-Sprachausgabe</span>
+      <button class="settings-switch admin-detail-voice-toggle" type="button" aria-pressed="${detailVoiceEnabled ? 'true' : 'false'}" aria-label="Detail-Sprachausgabe ${detailVoiceEnabled ? 'deaktivieren' : 'aktivieren'}">
+        <span class="settings-switch__track" aria-hidden="true">
+          <span class="settings-switch__thumb"></span>
+        </span>
+        <span class="settings-switch__state">${detailVoiceEnabled ? 'Ein' : 'Aus'}</span>
+      </button>
+    </div>
+  ` + APPS.map((app) => {
     const visible = isAppVisible(app);
     return `
       <div class="admin-app-row">
@@ -844,6 +862,14 @@ function renderAdminApps() {
       </div>
     `;
   }).join('');
+
+  adminApps.querySelector('.admin-detail-voice-toggle')?.addEventListener('pointerdown', (e) => {
+    e.stopPropagation();
+    playUiClick();
+    detailVoiceEnabled = !detailVoiceEnabled;
+    saveSettings();
+    renderAdminApps();
+  });
 
   adminApps.querySelectorAll('.admin-app-toggle').forEach((btn) => {
     btn.addEventListener('pointerdown', (e) => {

@@ -328,11 +328,15 @@ body.light-mode::before {
   color: var(--text);
 }
 
+.settings-panel__title[hidden] { display: none; }
+
 .settings-main {
   display: flex;
   flex-direction: column;
   gap: 20px;
 }
+
+.settings-main[hidden] { display: none; }
 
 .settings-group {
   display: flex;
@@ -494,9 +498,8 @@ body.light-mode::before {
 .settings-admin {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  overflow-y: auto;
-  max-height: calc(min(86vh, 760px) - 120px);
+  min-height: min(58vh, 520px);
+  overflow: hidden;
 }
 
 .settings-admin[hidden] { display: none; }
@@ -505,7 +508,8 @@ body.light-mode::before {
 .settings-admin__apps-level {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  min-height: min(58vh, 520px);
+  overflow: hidden;
 }
 
 .settings-admin__pin-level[hidden],
@@ -516,6 +520,7 @@ body.light-mode::before {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  flex-shrink: 0;
 }
 
 .settings-admin__head--single {
@@ -543,6 +548,7 @@ body.light-mode::before {
   font-size: 0.82rem;
   color: var(--text-muted);
   text-align: center;
+  margin: auto 0 4px;
 }
 
 .settings-admin__pin-error {
@@ -556,6 +562,7 @@ body.light-mode::before {
   display: flex;
   gap: 8px;
   justify-content: center;
+  margin-bottom: 4px;
 }
 
 .pin-dot {
@@ -575,6 +582,7 @@ body.light-mode::before {
   grid-template-columns: repeat(3, 56px);
   gap: 8px;
   justify-content: center;
+  margin: 0 auto auto;
 }
 
 .pin-key {
@@ -595,8 +603,12 @@ body.light-mode::before {
 .admin-apps {
   display: flex;
   flex-direction: column;
+  flex: 1;
+  min-height: 0;
   gap: 10px;
-  margin-top: 8px;
+  margin-top: 14px;
+  overflow-y: auto;
+  padding-right: 4px;
 }
 
 .admin-apps[hidden] { display: none; }
@@ -618,7 +630,16 @@ body.light-mode::before {
   color: var(--text);
 }
 
+.admin-app-row--feature {
+  border-color: rgba(91,108,249,0.36);
+  background: rgba(91,108,249,0.12);
+}
+
 .admin-app-toggle {
+  min-width: 90px;
+}
+
+.admin-detail-voice-toggle {
   min-width: 90px;
 }
 
@@ -665,6 +686,8 @@ body.light-mode::before {
   touch-action: manipulation;
   align-self: center;
 }
+
+.settings-panel__close[hidden] { display: none; }
 
 .settings-panel__close:active {
   background: var(--btn-bg-active);
