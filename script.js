@@ -806,8 +806,8 @@ function toggleSettingsView(view) {
 
   // Admin-spezifische Inhalte
   if (adminSubtitle) {
-    adminSubtitle.textContent = showAdmin
-      ? showApps ? 'Spiele verwalten' : 'Admin-Einstellungen'
+    adminSubtitle.textContent = showApps
+      ? 'Spiele verwalten'
       : showPin
       ? 'PIN eingeben'
       : '';
@@ -820,8 +820,12 @@ function closeSettings() {
 }
 
 function resetAdminInput() {
-  // Reset logic for admin input (e.g., clear PIN fields)
-  if (pinDots) pinDots.textContent = '';
+  adminPinInput = '';
+  if (pinDots) {
+    pinDots.querySelectorAll('.pin-dot').forEach((dot) => {
+      dot.classList.remove('pin-dot--filled');
+    });
+  }
 }
 
 function renderAdminApps() {
