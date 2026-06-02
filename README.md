@@ -66,6 +66,9 @@ Use `config/taurus-audio-config.js` to map moderation events to audio filenames.
 - Place audio files in `config/audio/`.
 - The hub settings contain an audio on/off toggle (mute).
 - New optional hub event: `ui_click` (general click/tap feedback sound).
+- New optional hub events: `bubble_tap`, `bubble_collision`.
+- New global event: `global.timer_warning` (shared warning tick for timed games).
+- Every game can provide `background_music` and `intro_voice`.
 
 ## Adding More Apps
 

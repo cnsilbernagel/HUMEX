@@ -65,57 +65,92 @@
   <div class="bubble-arena" id="bubbleArena" touch-action="none"></div>
 
   <!-- ── Settings panel ──────────────────────────────────────────────────── -->
-  <div id="settings-overlay" hidden>
-    <!-- Zurück-Pfeil -->
-    <button id="settings-back-button" hidden onclick="toggleSettingsView('main')">← Zurück</button>
+  <div class="settings-overlay" id="settingsOverlay" hidden>
+    <div class="settings-panel">
+      <button class="settings-panel__x" id="settingsCloseX" type="button" aria-label="Einstellungen schließen">✕</button>
+      <h2 class="settings-panel__title">Einstellungen</h2>
 
-    <!-- Haupt-Ebene -->
-    <div id="settings-main">
-      <h2>Einstellungen</h2>
-      <button onclick="toggleSettingsView('admin')">Admin-Bereich</button>
-      <button onclick="toggleSettingsView('pin')">PIN eingeben</button>
-      <!-- Weitere Einstellungen mit Toggle-Buttons -->
-      <label>
-        <span>Option 1</span>
-        <input type="checkbox" />
-      </label>
-      <label>
-        <span>Option 2</span>
-        <input type="checkbox" />
-      </label>
-    </div>
+      <section class="settings-main" id="settingsMain">
+        <div class="settings-group">
+          <h3 class="settings-group__title">Audio</h3>
 
-    <!-- Admin-Ebene -->
-    <div id="settings-admin" hidden>
-      <h2>Admin-Einstellungen</h2>
-      <!-- Admin-spezifische Einstellungen mit Toggle-Buttons -->
-      <label>
-        <span>Spiel 1 sichtbar</span>
-        <input type="checkbox" />
-      </label>
-      <label>
-        <span>Spiel 2 sichtbar</span>
-        <input type="checkbox" />
-      </label>
-    </div>
+          <div class="settings-row">
+            <div class="settings-panel__label-wrap">
+              <span class="settings-panel__label">Systemklänge</span>
+              <span class="settings-panel__hint">Klicks, Start-Sounds und Effekte</span>
+            </div>
+            <button class="settings-switch" id="audioToggle" type="button" aria-pressed="true">
+              <span class="settings-switch__track" aria-hidden="true"><span class="settings-switch__thumb"></span></span>
+              <span class="settings-switch__state" id="audioToggleState">Ein</span>
+            </button>
+          </div>
 
-    <!-- PIN-Ebene -->
-    <div id="admin-pin-screen" hidden>
-      <h2>PIN eingeben</h2>
-      <div id="pin-dots"></div>
-      <div id="pin-pad">
-        <!-- PIN-Eingabe -->
-        <button>1</button>
-        <button>2</button>
-        <button>3</button>
-        <button>4</button>
-        <button>5</button>
-        <button>6</button>
-        <button>7</button>
-        <button>8</button>
-        <button>9</button>
-        <button>0</button>
-      </div>
+          <div class="settings-row">
+            <div class="settings-panel__label-wrap">
+              <span class="settings-panel__label">Spiel-Hintergrundmusik</span>
+              <span class="settings-panel__hint">Musik während eines gestarteten Spiels</span>
+            </div>
+            <button class="settings-switch" id="gameMusicToggle" type="button" aria-pressed="true">
+              <span class="settings-switch__track" aria-hidden="true"><span class="settings-switch__thumb"></span></span>
+              <span class="settings-switch__state" id="gameMusicToggleState">Ein</span>
+            </button>
+          </div>
+
+          <div class="settings-row">
+            <div class="settings-panel__label-wrap">
+              <span class="settings-panel__label">Moderationsstimme</span>
+              <span class="settings-panel__hint">Sprachausgabe in der Spiel-Einführung</span>
+            </div>
+            <button class="settings-switch" id="moderationVoiceToggle" type="button" aria-pressed="true">
+              <span class="settings-switch__track" aria-hidden="true"><span class="settings-switch__thumb"></span></span>
+              <span class="settings-switch__state" id="moderationVoiceToggleState">Ein</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="settings-group">
+          <h3 class="settings-group__title">Anzeige</h3>
+          <div class="settings-row">
+            <div class="settings-panel__label-wrap">
+              <span class="settings-panel__label">Homescreen Randlicht</span>
+            </div>
+            <button class="settings-switch" id="edgeLightToggle" type="button" aria-pressed="true">
+              <span class="settings-switch__track" aria-hidden="true"><span class="settings-switch__thumb"></span></span>
+              <span class="settings-switch__state" id="edgeLightToggleState">Ein</span>
+            </button>
+          </div>
+        </div>
+
+        <button class="settings-admin-btn" id="adminOpenBtn" type="button">Admin-Bereich</button>
+      </section>
+
+      <section class="settings-admin" id="settingsAdmin" hidden>
+        <div class="settings-admin__pin-level" id="adminPinScreen">
+          <div class="settings-admin__head settings-admin__head--single">
+            <button class="settings-admin__back" id="adminBackBtn" type="button">Zurück</button>
+            <span class="settings-admin__title">Admin</span>
+          </div>
+          <p class="settings-admin__subtitle" id="adminSubtitle">PIN eingeben</p>
+          <div class="pin-dots" id="pinDots">
+            <span class="pin-dot"></span><span class="pin-dot"></span><span class="pin-dot"></span><span class="pin-dot"></span>
+          </div>
+          <div class="pin-pad" id="pinPad">
+            <button class="pin-key" type="button" data-key="1">1</button><button class="pin-key" type="button" data-key="2">2</button><button class="pin-key" type="button" data-key="3">3</button>
+            <button class="pin-key" type="button" data-key="4">4</button><button class="pin-key" type="button" data-key="5">5</button><button class="pin-key" type="button" data-key="6">6</button>
+            <button class="pin-key" type="button" data-key="7">7</button><button class="pin-key" type="button" data-key="8">8</button><button class="pin-key" type="button" data-key="9">9</button>
+            <button class="pin-key pin-key--ghost" type="button" data-key="clear">C</button><button class="pin-key" type="button" data-key="0">0</button><button class="pin-key pin-key--ghost" type="button" data-key="back">⌫</button>
+          </div>
+        </div>
+        <div class="settings-admin__apps-level" id="adminAppsScreen" hidden>
+          <div class="settings-admin__head">
+            <button class="settings-admin__back" id="adminBackBtnApps" type="button">Zurück</button>
+            <span class="settings-admin__title">Sichtbare Spiele</span>
+          </div>
+          <div class="admin-apps" id="adminApps"></div>
+        </div>
+      </section>
+
+      <button class="settings-panel__close" id="settingsClose" type="button">Schließen</button>
     </div>
   </div>
 

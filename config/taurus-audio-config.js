@@ -3,6 +3,9 @@
 window.TAURUS_AUDIO_CONFIG = {
   basePath: '/ux-project/config/audio/',
   apps: {
+    global: {
+      timer_warning: null,
+    },
     hub: {
       background_music: null,
       background_music_track_1: 'homescreen-1.mp3',
@@ -15,30 +18,53 @@ window.TAURUS_AUDIO_CONFIG = {
       ],
       start_button: 'start-button.wav',
       ui_click: 'ui-click.wav',
+      bubble_tap: null,
+      bubble_collision: null,
     },
     'circle-master': {
       detail_voice: 'circle-master-voice.wav',
+      intro_voice: null,
+      background_music: 'circle-master-background.mp3',
+    },
+    'formen-meister': {
+      detail_voice: null,
+      intro_voice: null,
+      background_music: null,
     },
     'klischee-check': {
       detail_voice: null,
+      intro_voice: null,
+      background_music: null,
     },
     'foto-labor': {
       detail_voice: null,
+      intro_voice: null,
+      background_music: null,
     },
     'perspektiven-spiegel': {
       detail_voice: null,
+      intro_voice: null,
+      background_music: null,
     },
     'persona-creator': {
       detail_voice: null,
+      intro_voice: null,
+      background_music: null,
     },
     'magazin-reader': {
       detail_voice: null,
+      intro_voice: null,
+      background_music: null,
     },
     'klangformen': {
       detail_voice: null,
+      intro_voice: null,
+      background_music: null,
     },
     'stroop-duell': {
       detail_voice: null,
+      intro_voice: null,
+      background_music: null,
     },
   },
 };
