@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
   <title>TAURUS – App Hub</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230d0d1a'/%3E%3Cpath d='M32 8 54 21v22L32 56 10 43V21Z' fill='none' stroke='%235b6cf9' stroke-width='5'/%3E%3Ccircle cx='32' cy='32' r='9' fill='%23b06af9'/%3E%3C/svg%3E" />
   <link rel="stylesheet" href="style.css" />
   <link rel="stylesheet" href="./shared/taurus-runtime.css" />
 </head>
@@ -12,9 +13,14 @@
   <!-- ── Header branding ─────────────────────────────────────────────────── -->
   <header class="hub-header">
     <div class="hub-header__brand">
-      <span class="hub-header__logo" aria-hidden="true">⬡</span>
+      <span class="hub-header__logo" aria-hidden="true">
+        <svg viewBox="0 0 64 64" width="44" height="44">
+          <path d="M32 6 55 19.5v25L32 58 9 44.5v-25Z" fill="none" stroke="currentColor" stroke-width="4.5" />
+          <path d="M22 24h20M32 24v24" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" />
+          <circle cx="32" cy="32" r="8" fill="currentColor" opacity="0.55" />
+        </svg>
+      </span>
       <h1 class="hub-header__title">TAURUS</h1>
-      <p class="hub-header__sub">Interaktiver Tisch · eyefactive AppSuite</p>
     </div>
     <div class="hub-header__actions">
       <!-- Theme toggle -->
@@ -83,6 +89,29 @@
               <span class="settings-switch__track" aria-hidden="true"><span class="settings-switch__thumb"></span></span>
               <span class="settings-switch__state" id="audioToggleState">Ein</span>
             </button>
+          </div>
+
+          <div class="settings-row">
+            <div class="settings-panel__label-wrap">
+              <span class="settings-panel__label">Homescreen-Musik</span>
+              <span class="settings-panel__hint">Hintergrundmusik auf dem Startbildschirm</span>
+            </div>
+            <button class="settings-switch" id="hubMusicToggle" type="button" aria-pressed="false">
+              <span class="settings-switch__track" aria-hidden="true"><span class="settings-switch__thumb"></span></span>
+              <span class="settings-switch__state" id="hubMusicToggleState">Aus</span>
+            </button>
+          </div>
+
+          <div class="settings-row settings-row--hub-music" id="hubMusicTrackRow" hidden>
+            <div class="settings-panel__label-wrap">
+              <span class="settings-panel__label">Musiktitel</span>
+              <span class="settings-panel__hint">Titel für den Homescreen auswählen</span>
+            </div>
+            <div class="settings-stepper" id="hubMusicStepper">
+              <button class="settings-stepper__nav" id="hubMusicPrev" type="button" aria-label="Vorheriger Musiktitel">‹</button>
+              <span class="settings-stepper__value" id="hubMusicTrackLabel">Keine Musik</span>
+              <button class="settings-stepper__nav" id="hubMusicNext" type="button" aria-label="Nächster Musiktitel">›</button>
+            </div>
           </div>
 
           <div class="settings-row">

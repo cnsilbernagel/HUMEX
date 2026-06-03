@@ -1,7 +1,6 @@
 'use strict';
 
 window.TAURUS_AUDIO_CONFIG = {
-  basePath: '/ux-project/config/audio/',
   apps: {
     global: {
       timer_warning: null,

@@ -12,6 +12,7 @@
   const INTRO_MUSIC_RESTORE_FADE_MS = 900;
   const VALID_PLAYER_COUNTS = [2, 3, 4];
   const DEFAULT_PLAYER_COUNT = 4;
+  const runtimeScriptSrc = document.currentScript?.src || '';
 
   let appMusicAudio = null;
   let appMusicStarted = false;
@@ -87,9 +88,8 @@
       }
     }
 
-    const scriptEl = document.currentScript;
-    if (scriptEl?.src) {
-      return new URL('../config/audio/', scriptEl.src).toString();
+    if (runtimeScriptSrc) {
+      return new URL('../config/audio/', runtimeScriptSrc).toString();
     }
 
     return '/config/audio/';
@@ -168,15 +168,21 @@
     if (appMusicStarted) audio.play().catch(() => {});
   }
 
-  async function startAppBackgroundMusic(appName) {
+  async function startAppBackgroundMusic(appName, opts = {}) {
     activeAppName = appName;
     appMusicStarted = true;
     const audio = ensureAppMusic(appName);
     if (!audio) return false;
+    const shouldApplyStartVolume = audio.paused || audio.currentTime === 0 || opts.forceVolume;
+    if (shouldApplyStartVolume && typeof opts.volume === 'number') audio.volume = Math.max(0, Math.min(1, opts.volume));
     try {
       await audio.play();
+      if (typeof opts.fadeTo === 'number') {
+        fadeAppMusicTo(opts.fadeTo, opts.fadeMs || LAUNCH_TRANSITION_DURATION_MS);
+      }
       return true;
     } catch (_) {
+      if (typeof opts.fadeTo === 'number') audio.volume = Math.max(0, Math.min(1, opts.fadeTo));
       return false;
     }
   }
@@ -242,6 +248,7 @@
       background: linear-gradient(180deg, rgba(18,18,42,0.96), rgba(8,8,18,0.94));
       color: #fff; padding: clamp(26px,4vw,48px); box-shadow: 0 24px 90px rgba(0,0,0,0.42);
       display: flex; flex-direction: column; align-items: center; gap: 18px; text-align: center;
+      position: relative;
     `;
 
     const iconEl = document.createElement('div');
@@ -278,6 +285,19 @@
       font-size: 0.88rem; font-weight: 700;
     `;
 
+    const skipBtn = document.createElement('button');
+    skipBtn.type = 'button';
+    skipBtn.textContent = '»';
+    skipBtn.setAttribute('aria-label', 'Moderation überspringen');
+    skipBtn.style.cssText = `
+      position: absolute; top: 16px; right: 16px; width: 44px; height: 44px;
+      display: grid; place-items: center; border: 1px solid rgba(255,255,255,0.14);
+      border-radius: 999px; background: rgba(255,255,255,0.08); color: rgba(255,255,255,0.9);
+      padding: 0; font: inherit; font-size: 2rem; line-height: 1; font-weight: 900;
+      cursor: pointer; touch-action: manipulation; opacity: 0; pointer-events: none;
+      transform: translateY(-4px); transition: opacity 420ms ease, transform 420ms ease, background 180ms ease;
+    `;
+
     const startBtn = document.createElement('button');
     startBtn.type = 'button';
     startBtn.textContent = 'Starten';
@@ -292,10 +312,11 @@
     card.appendChild(titleEl);
     card.appendChild(subtitleEl);
     card.appendChild(listeningEl);
+    card.appendChild(skipBtn);
     card.appendChild(startBtn);
     card.hidden = true;
     overlay.appendChild(card);
-    return { overlay, startBtn, card };
+    return { overlay, startBtn, skipBtn, card };
   }
 
   function waitForAudioEnd(audio) {
@@ -311,6 +332,7 @@
   }
 
   function finishLaunchOverlay(overlay) {
+    if (!launchGateResolve) return;
     fadeAppMusicTo(1, INTRO_MUSIC_RESTORE_FADE_MS);
     overlay.style.opacity = '0';
     setTimeout(() => {
@@ -320,12 +342,32 @@
     }, 420);
   }
 
-  async function runAutomaticLaunchIntro(appName, overlay, card) {
+  async function runAutomaticLaunchIntro(appName, overlay, card, skipBtn) {
     await startAppBackgroundMusic(appName);
+    let introVoice = null;
 
     setTimeout(async () => {
       card.hidden = false;
-      const introVoice = createKeyAudio(appName, 'intro_voice', { requiresModerationEnabled: true, volume: 1 });
+      setTimeout(() => {
+        if (skipBtn && launchGateResolve) {
+          skipBtn.style.opacity = '1';
+          skipBtn.style.pointerEvents = 'auto';
+          skipBtn.style.transform = 'translateY(0)';
+        }
+      }, 3000);
+
+      if (skipBtn) {
+        skipBtn.addEventListener('pointerdown', (e) => {
+          e.stopPropagation();
+          if (introVoice) {
+            introVoice.pause();
+            introVoice.currentTime = 0;
+          }
+          finishLaunchOverlay(overlay);
+        }, { once: true });
+      }
+
+      introVoice = createKeyAudio(appName, 'intro_voice', { requiresModerationEnabled: true, volume: 1 });
 
       if (introVoice) {
         await fadeAppMusicTo(INTRO_MUSIC_DUCK_VOLUME, INTRO_MUSIC_DUCK_FADE_MS);
@@ -352,11 +394,11 @@
     });
 
     const appName = appNameFromPath();
-    const { overlay, startBtn, card } = createLaunchOverlay(appName);
+    const { overlay, startBtn, skipBtn, card } = createLaunchOverlay(appName);
     document.body.appendChild(overlay);
     startBtn.hidden = true;
 
-    runAutomaticLaunchIntro(appName, overlay, card);
+    runAutomaticLaunchIntro(appName, overlay, card, skipBtn);
   }
 
   function awaitLaunchStart() {

@@ -551,3 +551,17 @@ html, body {
   color: var(--text);
   transform: translateX(-50%) scale(0.93);
 }
+
+.nav-fade {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: var(--bg);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 650ms ease;
+}
+
+.nav-fade--visible {
+  opacity: 1;
+}

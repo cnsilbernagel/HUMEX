@@ -6,9 +6,9 @@ const MIN_POINTS = 28;
 const MIN_RADIUS_CSS = 22;
 const MAX_CLOSURE_R = 2.2;
 const TIMER_WARNING_THRESHOLD = 10;
-const CIRCLE_RADIAL_TOLERANCE = 0.18;
-const CIRCLE_MIN_ROUNDNESS = 0.82;
-const CIRCLE_ROUNDNESS_RANGE = 0.18;
+const CIRCLE_RADIAL_TOLERANCE = 0.16;
+const CIRCLE_MIN_ROUNDNESS = 0.84;
+const CIRCLE_ROUNDNESS_RANGE = 0.16;
 // 72 bins = 5° resolution across 360°, used to sample radial distance per angle segment for harmonic shape matching.
 const HARMONIC_ANALYSIS_BINS = 72;
 const HARMONIC_EPSILON = 1e-6;
@@ -32,7 +32,7 @@ const PLAYERS = ALL_PLAYER_CONFIGS.filter((p) => p.id <= PLAYER_COUNT);
 const LEVELS = [
   {
     key: 'circle',
-    name: 'Kreis',
+    name: 'Kreis-Meister',
     subtitle: 'Zeichne in 90 Sekunden den perfekten Kreis!',
     hint: '○',
     clearOnDown: true,
@@ -81,7 +81,15 @@ document.addEventListener('DOMContentLoaded', () => {
   };
   Promise.resolve(window.TaurusRuntime?.awaitLaunchStart?.()).then(boot);
 
-  $id('playAgainBtn')?.addEventListener('click', () => location.reload());
+  $id('playAgainBtn')?.addEventListener('click', () => {
+    window.location.href = window.location.pathname;
+  });
+  document.querySelectorAll('a[href="../../"]').forEach((link) => {
+    link.addEventListener('click', (e) => {
+      e.preventDefault();
+      navigateWithFade(link.href);
+    });
+  });
   $id('readyNextBtn')?.addEventListener('click', () => {
     $id('readyOverlay').hidden = true;
     currentLevelIndex += 1;
@@ -391,13 +399,28 @@ function analyzeCircle(points) {
   if (m.coverageScore < 0.25) return null;
 
   const raw =
-    roundnessScore * 0.55 +
-    radialScore * 0.25 +
-    closureScore * 0.10 +
-    m.coverageScore * 0.08 +
-    m.aspectScore * 0.02;
+    roundnessScore * 0.60 +
+    radialScore * 0.30 +
+    closureScore * 0.06 +
+    m.coverageScore * 0.04;
 
-  return Math.round(Math.max(0, Math.min(1, raw)) * 100);
+  const uncapped = Math.round(Math.max(0, Math.min(1, raw)) * 100);
+  if (m.roundnessScore < 0.70) return Math.min(uncapped, 20);
+  if (m.roundnessScore < 0.82) return Math.min(uncapped, 35);
+
+  return uncapped;
+}
+
+function navigateWithFade(targetHref) {
+  const overlay = document.createElement('div');
+  overlay.className = 'nav-fade';
+  document.body.appendChild(overlay);
+  requestAnimationFrame(() => {
+    overlay.classList.add('nav-fade--visible');
+  });
+  setTimeout(() => {
+    window.location.href = targetHref;
+  }, 650);
 }
 
 function analyzeRegularPolygon(points, sides) {
@@ -557,9 +580,8 @@ function updateScoreDisplay(playerId, score) {
 
 function applyLevelUI() {
   const level = getLevel();
-  const title = `${currentLevelIndex + 1}/${LEVELS.length} · ${level.name}`;
   const labelEl = $id('cmLabel');
-  if (labelEl) labelEl.textContent = title;
+  if (labelEl) labelEl.textContent = 'Sekunden';
 
   PLAYERS.forEach(({ id }) => {
     const ps = playerState[id];
@@ -650,6 +672,7 @@ function startLevel() {
   gamePhase = 'playing';
   timeLeft = GAME_DURATION;
   lastTimerWarningSecond = null;
+  window.TaurusAudio?.startAppBackgroundMusic?.('circle-master', { volume: 0, fadeTo: 1, fadeMs: 900 });
   renderTimer();
 
   PLAYERS.forEach(({ id }) => {

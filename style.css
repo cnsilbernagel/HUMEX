@@ -166,24 +166,32 @@ body.light-mode::before {
 .hub-header__brand {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 14px;
   flex: 1;
   justify-content: center;
 }
 
 .hub-header__logo {
-  font-size: 1.6rem;
-  background: linear-gradient(135deg, var(--accent), var(--accent2));
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
+  width: 46px;
+  height: 46px;
+  display: inline-grid;
+  place-items: center;
+  color: var(--accent);
+  background: linear-gradient(135deg, rgba(91,108,249,0.14), rgba(176,106,249,0.16));
+  border: 1px solid rgba(255,255,255,0.14);
+  border-radius: 14px;
+  box-shadow: 0 0 28px rgba(91,108,249,0.22);
   line-height: 1;
+}
+
+.hub-header__logo svg {
+  filter: drop-shadow(0 0 10px rgba(91,108,249,0.35));
 }
 
 .hub-header__title {
   font-size: clamp(1.4rem, 3vw, 2.2rem);
   font-weight: 800;
-  letter-spacing: 0.15em;
+  letter-spacing: 0;
   background: linear-gradient(135deg, var(--accent), var(--accent2));
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
@@ -191,12 +199,7 @@ body.light-mode::before {
   line-height: 1;
 }
 
-.hub-header__sub {
-  color: var(--text-muted);
-  font-size: clamp(0.7rem, 1.2vw, 0.88rem);
-  letter-spacing: 0.05em;
-  white-space: nowrap;
-}
+.settings-row--hub-music[hidden] { display: none; }
 
 /* ── Header action buttons (settings + theme toggle) ────────────────────────── */
 .hub-header__actions {
