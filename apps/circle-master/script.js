@@ -6,6 +6,9 @@ const MIN_POINTS = 28;
 const MIN_RADIUS_CSS = 22;
 const MAX_CLOSURE_R = 2.2;
 const TIMER_WARNING_THRESHOLD = 10;
+const CIRCLE_RADIAL_TOLERANCE = 0.18;
+const CIRCLE_MIN_ROUNDNESS = 0.82;
+const CIRCLE_ROUNDNESS_RANGE = 0.18;
 // 72 bins = 5° resolution across 360°, used to sample radial distance per angle segment for harmonic shape matching.
 const HARMONIC_ANALYSIS_BINS = 72;
 const HARMONIC_EPSILON = 1e-6;
@@ -332,6 +335,21 @@ function analyzeShapeMetrics(points) {
   const closureGap = Math.hypot(first.x - last.x, first.y - last.y);
   if (closureGap > avgR * MAX_CLOSURE_R) return null;
 
+  let perimeter = closureGap;
+  let twiceArea = 0;
+  for (let i = 0; i < points.length; i++) {
+    const p = points[i];
+    const next = points[(i + 1) % points.length];
+    twiceArea += p.x * next.y - next.x * p.y;
+    if (i < points.length - 1) {
+      perimeter += Math.hypot(next.x - p.x, next.y - p.y);
+    }
+  }
+  const area = Math.abs(twiceArea) / 2;
+  const roundnessScore = perimeter > 0
+    ? clamp((4 * Math.PI * area) / (perimeter * perimeter), 0, 1)
+    : 0;
+
   const angles = points.map((p) => Math.atan2(p.y - cy, p.x - cx));
   const sorted = [...angles].sort((a, b) => a - b);
   let maxGap = 0;
@@ -353,6 +371,7 @@ function analyzeShapeMetrics(points) {
     maxR,
     stdR,
     closureGap,
+    roundnessScore,
     coverageScore,
     aspectScore: bw > 0 && bh > 0 ? Math.min(bw, bh) / Math.max(bw, bh) : 0,
   };
@@ -362,11 +381,22 @@ function analyzeCircle(points) {
   const m = analyzeShapeMetrics(points);
   if (!m) return null;
 
-  const radialScore = Math.max(0, 1 - m.stdR / m.avgR);
+  const radialScore = clamp(1 - (m.stdR / m.avgR) / CIRCLE_RADIAL_TOLERANCE, 0, 1);
+  const roundnessScore = clamp(
+    (m.roundnessScore - CIRCLE_MIN_ROUNDNESS) / CIRCLE_ROUNDNESS_RANGE,
+    0,
+    1
+  );
   const closureScore = Math.max(0, 1 - m.closureGap / (m.avgR * 1.4));
   if (m.coverageScore < 0.25) return null;
 
-  const raw = radialScore * 0.55 + closureScore * 0.20 + m.aspectScore * 0.10 + m.coverageScore * 0.15;
+  const raw =
+    roundnessScore * 0.55 +
+    radialScore * 0.25 +
+    closureScore * 0.10 +
+    m.coverageScore * 0.08 +
+    m.aspectScore * 0.02;
+
   return Math.round(Math.max(0, Math.min(1, raw)) * 100);
 }
 
