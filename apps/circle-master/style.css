@@ -247,7 +247,7 @@ html, body {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  background: #080812;
+  background: transparent;
   gap: 4px;
 }
 
@@ -473,11 +473,8 @@ html, body {
 .result-score {
   font-size: clamp(1.2rem, 2.5vw, 1.8rem);
   font-weight: 900;
-  color: var(--text);
   font-variant-numeric: tabular-nums;
 }
-
-.result-item--winner .result-score { color: #4ade80; }
 
 .result-badge {
   font-size: 0.68rem;

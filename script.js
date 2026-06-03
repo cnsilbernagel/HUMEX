@@ -154,6 +154,7 @@ const detailClose    = document.getElementById('detailClose');
 const detailIcon     = document.getElementById('detailIcon');
 const detailName     = document.getElementById('detailName');
 const detailDesc     = document.getElementById('detailDesc');
+const detailTips     = document.getElementById('detailTips');
 const detailLaunch   = document.getElementById('detailLaunch');
 const detailSpeak    = document.getElementById('detailSpeak');
 const audioToggle    = document.getElementById('audioToggle');
@@ -552,13 +553,47 @@ function updateDetailPlayerUI() {
   }
 }
 
+function getAppInfo(app) {
+  const info = window.TAURUS_APP_INFO_CONFIG?.apps?.[app.id] || {};
+  return {
+    desc: typeof info.desc === 'string' && info.desc.trim() ? info.desc : app.desc,
+    tips: Array.isArray(info.tips) ? info.tips.filter((tip) => typeof tip === 'string' && tip.trim()) : [],
+  };
+}
+
+function renderDetailTips(tips) {
+  if (!detailTips) return;
+  detailTips.innerHTML = '';
+  if (!tips.length) {
+    detailTips.hidden = true;
+    return;
+  }
+
+  const title = document.createElement('div');
+  title.className = 'detail-card__tips-title';
+  title.textContent = 'Tipps';
+  detailTips.appendChild(title);
+
+  const list = document.createElement('ul');
+  list.className = 'detail-card__tips-list';
+  tips.forEach((tip) => {
+    const item = document.createElement('li');
+    item.textContent = tip;
+    list.appendChild(item);
+  });
+  detailTips.appendChild(list);
+  detailTips.hidden = false;
+}
+
 function showDetail(app) {
   playUiClick();
+  const info = getAppInfo(app);
   currentDetailAppId = app.id;
   detailIcon.textContent   = app.icon;
   detailName.textContent   = app.name;
-  detailDesc.textContent   = app.desc;
+  detailDesc.textContent   = info.desc;
   detailLaunch.href        = app.href;
+  renderDetailTips(info.tips);
   if (detailSpeak) detailSpeak.hidden = !detailVoiceEnabled;
   updateDetailPlayerUI();
 

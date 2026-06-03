@@ -782,16 +782,12 @@ function showResults() {
   grid.innerHTML = ranked.map((p, idx) => {
     const isWinner = idx === 0 && p.avg !== null;
     const scoreText = p.avg !== null ? `${p.avg} %` : '–';
-    const levelText = LEVELS
-      .map((level, i) => `${i + 1}: ${p.byLevel[i] !== null ? `${p.byLevel[i]}%` : '–'}`)
-      .join(' · ');
 
     return `
       <div class="result-item ${isWinner ? 'result-item--winner' : ''}">
         <div class="result-rank">${medals[idx]}</div>
         <div class="result-name" style="color:${p.color}">Spieler ${p.id}</div>
-        <div class="result-levels">${levelText}</div>
-        <div class="result-score">${scoreText}</div>
+        <div class="result-score" style="color:${p.color}">${scoreText}</div>
         ${isWinner ? '<div class="result-badge">Gewinner!</div>' : ''}
       </div>`;
   }).join('');
