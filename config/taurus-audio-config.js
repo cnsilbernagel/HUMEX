@@ -3,22 +3,25 @@
 window.TAURUS_AUDIO_CONFIG = {
   apps: {
     global: {
-      timer_warning: null,
+      countdown: 'countdown.mp3',
+      timer_warning: 'timer.mp3',
     },
     hub: {
       background_music: null,
       background_music_track_1: 'homescreen-1.mp3',
       background_music_track_2: 'homescreen-2.mp3',
       background_music_track_3: 'homescreen-3.mp3',
+      background_music_track_4: 'homescreen-4.mp3',
       background_music_tracks: [
-        { id: 'track-1', title: 'Ambient Pulse', file: 'background_music_track_1' },
+        { id: 'track-1', title: 'Claw Machine', file: 'background_music_track_1' },
         { id: 'track-2', title: 'Neon Drift', file: 'background_music_track_2' },
         { id: 'track-3', title: 'Atmosphere', file: 'background_music_track_3' },
+        { id: 'track-4', title: 'Eurodance', file: 'background_music_track_4' },
       ],
       start_button: 'start-game.mp3',
       ui_click: 'click.mp3',
-      bubble_tap: null,
-      bubble_collision: null,
+      bubble_tap: 'grab.mp3',
+      bubble_collision: 'collision.mp3',
     },
     'circle-master': {
       detail_voice: 'circle-master-voice.wav',

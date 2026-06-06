@@ -474,6 +474,14 @@ html, body {
   font-size: clamp(1.2rem, 2.5vw, 1.8rem);
   font-weight: 900;
   font-variant-numeric: tabular-nums;
+  min-width: 128px;
+  text-align: right;
+}
+
+.result-badge,
+.result-badge-spacer {
+  width: 96px;
+  flex-shrink: 0;
 }
 
 .result-badge {
@@ -484,7 +492,7 @@ html, body {
   background: rgba(74, 222, 128, 0.18);
   color: #4ade80;
   border: 1px solid rgba(74, 222, 128, 0.4);
-  flex-shrink: 0;
+  text-align: center;
 }
 
 /* ── Results actions ────────────────────────────────────────────────────────── */

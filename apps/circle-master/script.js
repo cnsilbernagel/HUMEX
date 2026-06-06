@@ -6,6 +6,7 @@ const MIN_POINTS = 28;
 const MIN_RADIUS_CSS = 22;
 const MAX_CLOSURE_R = 2.2;
 const TIMER_WARNING_THRESHOLD = 10;
+const TIMER_WARNING_GAIN = 1.7;
 const CIRCLE_RADIAL_TOLERANCE = 0.16;
 const CIRCLE_MIN_ROUNDNESS = 0.84;
 const CIRCLE_ROUNDNESS_RANGE = 0.16;
@@ -44,6 +45,8 @@ const LEVELS = [
 let currentLevelIndex = 0;
 let gamePhase = 'countdown';
 let timerHandle = null;
+let timerWarningAudio = null;
+let timerWarningAudioContext = null;
 let timeLeft = GAME_DURATION;
 let lastTimerWarningSecond = null;
 
@@ -622,6 +625,8 @@ function applyLevelUI() {
 
 function startCountdown() {
   gamePhase = 'countdown';
+  stopTimerWarningAudio();
+  window.TaurusAudio?.playKey?.('global', 'countdown');
   const level = getLevel();
   const overlay = $id('countdownOverlay');
   const numEl = $id('cdNumber');
@@ -696,17 +701,58 @@ function renderTimer() {
   el.textContent = timeLeft;
   if (timeLeft <= TIMER_WARNING_THRESHOLD) {
     el.classList.add('cm-timer--urgent');
-    if (timeLeft > 0 && lastTimerWarningSecond !== timeLeft) {
+    if (timeLeft === TIMER_WARNING_THRESHOLD && lastTimerWarningSecond !== timeLeft) {
       lastTimerWarningSecond = timeLeft;
-      window.TaurusAudio?.playTimerWarning?.();
+      startTimerWarningAudio();
     }
   }
   else el.classList.remove('cm-timer--urgent');
 }
 
+function startTimerWarningAudio() {
+  if (window.TaurusAudio?.isMuted?.()) return;
+  const src = window.TaurusAudio?.resolveAudioFile?.('global', 'timer_warning');
+  if (!src) return;
+  stopTimerWarningAudio();
+  timerWarningAudio = new Audio(src);
+  timerWarningAudio.loop = false;
+  timerWarningAudio.volume = 1;
+  const AudioContextCtor = window.AudioContext || window.webkitAudioContext;
+  if (AudioContextCtor) {
+    try {
+      timerWarningAudioContext = new AudioContextCtor();
+      const source = timerWarningAudioContext.createMediaElementSource(timerWarningAudio);
+      const gain = timerWarningAudioContext.createGain();
+      gain.gain.value = TIMER_WARNING_GAIN;
+      source.connect(gain).connect(timerWarningAudioContext.destination);
+      timerWarningAudioContext.resume?.();
+    } catch (_) {
+      timerWarningAudioContext = null;
+    }
+  }
+  timerWarningAudio.addEventListener('ended', stopTimerWarningAudio, { once: true });
+  timerWarningAudio.play().catch(() => {});
+}
+
+function stopTimerWarningAudio() {
+  if (!timerWarningAudio) return;
+  const audio = timerWarningAudio;
+  const context = timerWarningAudioContext;
+  timerWarningAudio = null;
+  timerWarningAudioContext = null;
+  audio.pause();
+  audio.currentTime = 0;
+  if (context && context.state !== 'closed') context.close().catch(() => {});
+}
+
+function resultBadgeMarkup(isWinner) {
+  return isWinner ? '<div class="result-badge">Gewinner!</div>' : '<div class="result-badge-spacer" aria-hidden="true"></div>';
+}
+
 function endLevel() {
   if (gamePhase !== 'playing') return;
   gamePhase = 'ready';
+  stopTimerWarningAudio();
   if (timerHandle) {
     clearInterval(timerHandle);
     timerHandle = null;
@@ -787,8 +833,8 @@ function showResults() {
       <div class="result-item ${isWinner ? 'result-item--winner' : ''}">
         <div class="result-rank">${medals[idx]}</div>
         <div class="result-name" style="color:${p.color}">Spieler ${p.id}</div>
+        ${resultBadgeMarkup(isWinner)}
         <div class="result-score" style="color:${p.color}">${scoreText}</div>
-        ${isWinner ? '<div class="result-badge">Gewinner!</div>' : ''}
       </div>`;
   }).join('');
 
