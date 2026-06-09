@@ -17,10 +17,10 @@ window.TAURUS_APP_INFO_CONFIG = {
       ],
     },
     'magazin-reader': {
-      desc: 'Stöbert im Magazin-Archiv. Jeder Spieler kann unabhängig blättern und Ausgaben entdecken.',
+      desc: 'Stöbert im Magazin-Archiv. Jeder Leser kann unabhängig blättern und Ausgaben entdecken.',
       tips: [
         'Nutzt beide Hände zum Blättern, wenn ihr schneller durch eine Ausgabe wollt.',
-        'Vergleicht spannende Seiten direkt mit den anderen Spielerbereichen.',
+        'Vergleicht spannende Seiten direkt mit den anderen Leserbereichen.',
       ],
     },
     'circle-master': {

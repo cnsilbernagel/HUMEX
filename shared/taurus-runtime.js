@@ -21,6 +21,19 @@
   let launchGatePromise = null;
   let launchGateResolve = null;
 
+  function ensureLaunchWaveStyles() {
+    if (document.getElementById('taurusLaunchWaveStyles')) return;
+    const style = document.createElement('style');
+    style.id = 'taurusLaunchWaveStyles';
+    style.textContent = `
+      @keyframes taurusVoiceWave {
+        0%, 100% { transform: scaleY(0.35); opacity: 0.48; }
+        50% { transform: scaleY(1); opacity: 1; }
+      }
+    `;
+    document.head.appendChild(style);
+  }
+
   const appNameFromPath = () => {
     const match = window.location.pathname.match(/apps\/([^/]+)/);
     return match ? match[1] : 'hub';
@@ -226,6 +239,7 @@
   }
 
   function createLaunchOverlay(appName) {
+    ensureLaunchWaveStyles();
     const appConfig = window.TAURUS_AUDIO_CONFIG?.apps?.[appName] || {};
     const label = (document.title || appName).replace(/\s+–.+$/, '').trim();
     const subtitle = appConfig.intro_text || 'Kurze Einführung zum Spiel';
@@ -285,6 +299,23 @@
       font-size: 0.88rem; font-weight: 700;
     `;
 
+    const waveEl = document.createElement('div');
+    waveEl.setAttribute('aria-hidden', 'true');
+    waveEl.style.cssText = `
+      display: flex; align-items: center; justify-content: center; gap: 5px;
+      height: 30px; margin-top: -6px;
+    `;
+    [0, 1, 2, 3, 4].forEach((idx) => {
+      const bar = document.createElement('span');
+      bar.style.cssText = `
+        width: 5px; height: 24px; border-radius: 999px;
+        background: linear-gradient(180deg, rgba(255,255,255,0.92), rgba(147,170,255,0.6));
+        transform-origin: center; animation: taurusVoiceWave 820ms ease-in-out infinite;
+        animation-delay: ${idx * 95}ms;
+      `;
+      waveEl.appendChild(bar);
+    });
+
     const skipBtn = document.createElement('button');
     skipBtn.type = 'button';
     skipBtn.textContent = '»';
@@ -312,6 +343,7 @@
     card.appendChild(titleEl);
     card.appendChild(subtitleEl);
     card.appendChild(listeningEl);
+    card.appendChild(waveEl);
     card.appendChild(skipBtn);
     card.appendChild(startBtn);
     card.hidden = true;

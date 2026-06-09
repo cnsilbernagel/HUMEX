@@ -51,6 +51,7 @@ const PDF_MAX_CANVAS_PIXELS = 24_000_000;
 const RESIZE_RERENDER_DELAY = 180;
 const MIN_ZOOM = 1;
 const MAX_ZOOM = 4;
+const READER_LABEL = 'Leser';
 
 /* ── Per-zone state ──────────────────────────────────────────────────────── */
 const zones = {};
@@ -74,11 +75,15 @@ const zones = {};
     lastAreaH:      0,
   };
 });
-const ACTIVE_ZONES = (() => {
+function getMagazineReaderCount() {
   const count = window.TaurusRuntime?.getPlayerCount?.();
-  if (count === 2) return [1, 2];
-  if (count === 3) return [1, 2, 3];
-  return [1, 2, 3, 4];
+  if (count === 2) return 2;
+  if (count !== 4) window.TaurusRuntime?.setPlayerCount?.(4);
+  return 4;
+}
+
+const ACTIVE_ZONES = (() => {
+  return getMagazineReaderCount() === 2 ? [1, 2] : [1, 2, 3, 4];
 })();
 
 /* Shared catalog loaded once */
@@ -100,6 +105,21 @@ function getFlipAreaRect(zoneNum) {
   if (!area) return null;
   const rect = area.getBoundingClientRect();
   return { area, rect };
+}
+
+function getAreaLocalPoint(zoneNum, clientX, clientY) {
+  const info = getFlipAreaRect(zoneNum);
+  if (!info) return { x: clientX, y: clientY };
+  const { rect } = info;
+  return {
+    x: clientX - rect.left - rect.width / 2,
+    y: clientY - rect.top - rect.height / 2,
+  };
+}
+
+function readerDirection(zoneNum, direction) {
+  if (zoneNum < 3) return direction;
+  return direction === 'next' ? 'prev' : 'next';
 }
 
 function clampPan(zoneNum, panX, panY, zoomScale = zones[zoneNum].zoomScale) {
@@ -291,7 +311,7 @@ function buildZone(n) {
     <div class="zone__header">
       <span class="zone__num">${n}</span>
       <div class="zone__title-wrap">
-        <h2 class="zone__title">Spieler ${n}</h2>
+        <h2 class="zone__title">${READER_LABEL} ${n}</h2>
         <p class="zone__hint">Magazin auswählen</p>
       </div>
     </div>
@@ -416,9 +436,10 @@ async function openMagazine(zoneNum, mag) {
     z.totalPages = pdfDoc.numPages;
     z.spreads    = buildSpreads(z.totalPages);
 
-    hideOverlay(zoneNum);
+    const didRender = await renderSpread(zoneNum, 0);
+    if (!didRender) throw new Error('Erste Magazinseite konnte nicht gerendert werden.');
     updatePageCounter(zoneNum);
-    await renderSpread(zoneNum, 0);
+    hideOverlay(zoneNum);
   } catch (err) {
     console.error(`Fehler beim Laden von ${mag.file}:`, err);
     showOverlay(zoneNum, true, `Magazin konnte nicht geladen werden.\n(${mag.file})`);
@@ -448,16 +469,16 @@ function closeReader(zoneNum) {
  */
 async function renderSpread(zoneNum, spreadIdx) {
   const z = zones[zoneNum];
-  if (!z.pdfDoc) return;
+  if (!z.pdfDoc) return false;
 
   const renderId = ++z.renderSerial;
   const spread = z.spreads[spreadIdx];
-  if (!spread) return;
+  if (!spread) return false;
 
   const area        = document.getElementById(`flip-area-${zoneNum}`);
   const canvasLeft  = document.getElementById(`flip-canvas-left-${zoneNum}`);
   const canvasRight = document.getElementById(`flip-canvas-right-${zoneNum}`);
-  if (!area || !canvasLeft || !canvasRight) return;
+  if (!area || !canvasLeft || !canvasRight) return false;
 
   const areaRect = area.getBoundingClientRect();
   const areaW = Math.max(1, Math.floor(areaRect.width  || area.clientWidth  || 400));
@@ -470,7 +491,7 @@ async function renderSpread(zoneNum, spreadIdx) {
     canvasRight.style.display = 'none';
 
     const page     = await z.pdfDoc.getPage(spread.pages[0]);
-    if (renderId !== z.renderSerial || !z.pdfDoc) return;
+    if (renderId !== z.renderSerial || !z.pdfDoc) return false;
 
     const unscaled = page.getViewport({ scale: 1 });
     const scale    = Math.min(areaW / unscaled.width, areaH / unscaled.height) * 0.985;
@@ -482,7 +503,7 @@ async function renderSpread(zoneNum, spreadIdx) {
       viewport,
       () => renderId === z.renderSerial && !!z.pdfDoc
     );
-    if (!didRender || renderId !== z.renderSerial || !z.pdfDoc) return;
+    if (!didRender || renderId !== z.renderSerial || !z.pdfDoc) return false;
 
   } else {
     /* Show right canvas – each page gets roughly half the available width */
@@ -493,7 +514,7 @@ async function renderSpread(zoneNum, spreadIdx) {
 
     /* Use the left page's aspect ratio to compute a shared scale */
     const pageLeft = await z.pdfDoc.getPage(spread.pages[0]);
-    if (renderId !== z.renderSerial || !z.pdfDoc) return;
+    if (renderId !== z.renderSerial || !z.pdfDoc) return false;
 
     const unscaled = pageLeft.getViewport({ scale: 1 });
     const scale    = Math.min(halfW / unscaled.width, areaH / unscaled.height) * 0.985;
@@ -505,10 +526,10 @@ async function renderSpread(zoneNum, spreadIdx) {
       vpLeft,
       () => renderId === z.renderSerial && !!z.pdfDoc
     );
-    if (!leftRendered || renderId !== z.renderSerial || !z.pdfDoc) return;
+    if (!leftRendered || renderId !== z.renderSerial || !z.pdfDoc) return false;
 
     const pageRight = await z.pdfDoc.getPage(spread.pages[1]);
-    if (renderId !== z.renderSerial || !z.pdfDoc) return;
+    if (renderId !== z.renderSerial || !z.pdfDoc) return false;
 
     const vpRight = pageRight.getViewport({ scale });
     const rightRendered = await renderPdfPageToCanvas(
@@ -517,10 +538,11 @@ async function renderSpread(zoneNum, spreadIdx) {
       vpRight,
       () => renderId === z.renderSerial && !!z.pdfDoc
     );
-    if (!rightRendered || renderId !== z.renderSerial || !z.pdfDoc) return;
+    if (!rightRendered || renderId !== z.renderSerial || !z.pdfDoc) return false;
   }
 
   applyZoomTransform(zoneNum);
+  return true;
 }
 
 function scheduleReaderRerender() {
@@ -573,36 +595,27 @@ async function flipPage(zoneNum, direction) {
   const currentFlipSerial = ++z.flipSerial;
 
   const wrapper  = document.getElementById(`flip-wrapper-${zoneNum}`);
-  const outClass = `flip-wrapper--out-${direction}`;
   const inClass  = `flip-wrapper--in-${direction}`;
 
-  /* First half: current spread folds away */
-  wrapper.classList.add(outClass);
-  await delay(FLIP_HALF_MS);
-  wrapper.classList.remove(outClass);
-  if (currentFlipSerial !== z.flipSerial) {
+  let didRender = false;
+  try {
+    didRender = await renderSpread(zoneNum, newSpread);
+  } catch (err) {
+    console.error(`Fehler beim Rendern von Spread ${newSpread} in Zone ${zoneNum}:`, err);
+  }
+  if (!didRender || currentFlipSerial !== z.flipSerial) {
     z.isFlipping = false;
     return;
   }
 
-  /* Swap content at the invisible midpoint */
   z.currentSpread = newSpread;
   updatePageCounter(zoneNum);
-  wrapper.style.visibility = 'hidden';
-  await renderSpread(zoneNum, newSpread);
-  if (currentFlipSerial !== z.flipSerial) {
-    wrapper.style.visibility = '';
-    z.isFlipping = false;
-    return;
-  }
-  wrapper.style.visibility = '';
 
   if (z.mode !== 'reading' || z.currentSpread !== newSpread) {
     z.isFlipping = false;
     return;
   }
 
-  /* Second half: new spread unfolds in */
   wrapper.classList.add(inClass);
   await delay(FLIP_HALF_MS);
   wrapper.classList.remove(inClass);
@@ -629,8 +642,9 @@ function wireFlipArea(zoneNum) {
     const currentDistance = Math.hypot(p1.x - p2.x, p1.y - p2.y);
     if (currentDistance <= 0) return;
 
-    const currentMidX = (p1.x + p2.x) / 2;
-    const currentMidY = (p1.y + p2.y) / 2;
+    const currentMidClientX = (p1.x + p2.x) / 2;
+    const currentMidClientY = (p1.y + p2.y) / 2;
+    const currentMid = getAreaLocalPoint(zoneNum, currentMidClientX, currentMidClientY);
 
     const newScale = clamp(
       z.gesture.startScale * (currentDistance / Math.max(1, z.gesture.startDistance)),
@@ -642,8 +656,8 @@ function wireFlipArea(zoneNum) {
     const contentY = (z.gesture.startMidY - z.gesture.startPanY) / z.gesture.startScale;
 
     z.zoomScale = newScale;
-    z.panX = currentMidX - contentX * newScale;
-    z.panY = currentMidY - contentY * newScale;
+    z.panX = currentMid.x - contentX * newScale;
+    z.panY = currentMid.y - contentY * newScale;
     applyZoomTransform(zoneNum);
   };
 
@@ -657,14 +671,17 @@ function wireFlipArea(zoneNum) {
       const pointers = Array.from(z.activePointers.values());
       const p1 = pointers[0];
       const p2 = pointers[1];
+      const startMidClientX = (p1.x + p2.x) / 2;
+      const startMidClientY = (p1.y + p2.y) / 2;
+      const startMid = getAreaLocalPoint(zoneNum, startMidClientX, startMidClientY);
       z.gesture = {
         type: 'pinch',
         startDistance: Math.hypot(p1.x - p2.x, p1.y - p2.y),
         startScale: z.zoomScale,
         startPanX: z.panX,
         startPanY: z.panY,
-        startMidX: (p1.x + p2.x) / 2,
-        startMidY: (p1.y + p2.y) / 2,
+        startMidX: startMid.x,
+        startMidY: startMid.y,
       };
     } else if (z.zoomScale > 1 && z.activePointers.size === 1) {
       z.gesture = {
@@ -708,14 +725,17 @@ function wireFlipArea(zoneNum) {
       const pointers = Array.from(z.activePointers.values());
       const p1 = pointers[0];
       const p2 = pointers[1];
+      const startMidClientX = (p1.x + p2.x) / 2;
+      const startMidClientY = (p1.y + p2.y) / 2;
+      const startMid = getAreaLocalPoint(zoneNum, startMidClientX, startMidClientY);
       z.gesture = {
         type: 'pinch',
         startDistance: Math.hypot(p1.x - p2.x, p1.y - p2.y),
         startScale: z.zoomScale,
         startPanX: z.panX,
         startPanY: z.panY,
-        startMidX: (p1.x + p2.x) / 2,
-        startMidY: (p1.y + p2.y) / 2,
+        startMidX: startMid.x,
+        startMidY: startMid.y,
       };
       return;
     }
@@ -744,8 +764,8 @@ function wireFlipArea(zoneNum) {
     if (z.isFlipping) return;
 
     if (Math.abs(dx) > Math.abs(dy) && (Math.abs(dx) > 26 || (Math.abs(dx) > 16 && dt < 180))) {
-      if (dx < 0) flipPage(zoneNum, 'next');
-      else flipPage(zoneNum, 'prev');
+      if (dx < 0) flipPage(zoneNum, readerDirection(zoneNum, 'next'));
+      else flipPage(zoneNum, readerDirection(zoneNum, 'prev'));
       return;
     }
 
@@ -759,8 +779,8 @@ function wireFlipArea(zoneNum) {
       z.lastTapAt = now;
       const rect = area.getBoundingClientRect();
       const tapX = e.clientX - rect.left;
-      if (tapX < rect.width / 2) flipPage(zoneNum, 'prev');
-      else flipPage(zoneNum, 'next');
+      if (tapX < rect.width / 2) flipPage(zoneNum, readerDirection(zoneNum, 'prev'));
+      else flipPage(zoneNum, readerDirection(zoneNum, 'next'));
     }
   });
 

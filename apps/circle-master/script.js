@@ -14,12 +14,18 @@ const CIRCLE_ROUNDNESS_RANGE = 0.16;
 const HARMONIC_ANALYSIS_BINS = 72;
 const HARMONIC_EPSILON = 1e-6;
 
-const PLAYER_COUNT = (() => {
+function getCirclePlayerCount() {
   const fromRuntime = window.TaurusRuntime?.getPlayerCount?.();
   const parsed = Number.isInteger(fromRuntime)
     ? fromRuntime
     : parseInt(localStorage.getItem('taurus_players'), 10);
-  return parsed === 2 || parsed === 3 || parsed === 4 ? parsed : 4;
+  if (parsed === 2 || parsed === 4) return parsed;
+  window.TaurusRuntime?.setPlayerCount?.(4);
+  return 4;
+}
+
+const PLAYER_COUNT = (() => {
+  return getCirclePlayerCount();
 })();
 
 const ALL_PLAYER_CONFIGS = [
@@ -521,7 +527,11 @@ function clamp(v, min, max) {
 
 function setupPlayerButtons() {
   PLAYERS.forEach(({ id }) => {
-    $id(`freeze${id}`)?.addEventListener('click', () => freezePlayer(id));
+    $id(`freeze${id}`)?.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      freezePlayer(id);
+    });
     $id(`clear${id}`)?.addEventListener('click', () => clearPlayerDrawing(id));
   });
 }

@@ -32,11 +32,14 @@ const APPS = [
     id:    'magazin-reader',
     icon:  '📖',
     name:  'Magazine',
-    desc:  'Stöbere im Archiv aller Ausgaben des Get it Magazins – jeder Jahrgang, jeder Spieler sein eigenes Heft.',
+    desc:  'Stöbere im Archiv aller Ausgaben des Get it Magazins – jeder Jahrgang, jeder Leser sein eigenes Heft.',
     href:  'apps/magazin-reader/',
     color: '#f59e0b',
     glow:  'rgba(245,158,11,0.55)',
     bg:    'rgba(245,158,11,0.18)',
+    playerLabel: 'Leser',
+    allowedPlayers: [2, 4],
+    launchLabel: 'Magazine öffnen',
   },
   {
     id:    'circle-master',
@@ -47,6 +50,7 @@ const APPS = [
     color: '#f43f5e',
     glow:  'rgba(244,63,94,0.55)',
     bg:    'rgba(244,63,94,0.18)',
+    allowedPlayers: [2, 4],
   },
   {
     id:    'formen-meister',
@@ -544,10 +548,14 @@ function renderBubbles() {
 function updateDetailPlayerUI() {
   const display  = document.getElementById('detailPlayersDisplay');
   const selector = document.getElementById('detailPlayersSelector');
-  if (display)  display.textContent = `${playerCount} Spieler`;
+  const app = APPS.find((item) => item.id === currentDetailAppId);
+  const label = app?.playerLabel || 'Spieler';
+  const allowed = Array.isArray(app?.allowedPlayers) ? app.allowedPlayers : [2, 3, 4];
+  if (display) display.textContent = `${playerCount} ${label}`;
   if (selector) {
     selector.querySelectorAll('.player-btn').forEach((btn) => {
       const n = parseInt(btn.dataset.count, 10);
+      btn.hidden = !allowed.includes(n);
       btn.classList.toggle('player-btn--active', n === playerCount);
     });
   }
@@ -588,11 +596,17 @@ function renderDetailTips(tips) {
 function showDetail(app) {
   playUiClick();
   const info = getAppInfo(app);
+  const allowedPlayers = Array.isArray(app.allowedPlayers) ? app.allowedPlayers : [2, 3, 4];
+  if (!allowedPlayers.includes(playerCount)) {
+    playerCount = allowedPlayers.includes(4) ? 4 : allowedPlayers[0];
+    saveSettings();
+  }
   currentDetailAppId = app.id;
   detailIcon.textContent   = app.icon;
   detailName.textContent   = app.name;
   detailDesc.textContent   = info.desc;
   detailLaunch.href        = app.href;
+  detailLaunch.textContent = app.launchLabel || '▶ Jetzt spielen';
   renderDetailTips(info.tips);
   if (detailSpeak) detailSpeak.hidden = !detailVoiceEnabled;
   updateDetailPlayerUI();
