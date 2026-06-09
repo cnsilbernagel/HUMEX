@@ -111,7 +111,8 @@ const TAP_DIST_PX     = 14;   // max drag distance to be counted as a tap
 const TAP_TIME_MS     = 350;  // max duration to be counted as a tap
 const SAFE_PADDING    = 12;   // minimum distance from arena edge (px)
 const LAUNCH_FADE_DURATION_MS = 3000;
-const BUBBLE_COLLISION_SOUND_THROTTLE_MS = 120;
+const BUBBLE_COLLISION_SOUND_THROTTLE_MS = 420;
+const BUBBLE_COLLISION_SOUND_MIN_SPEED = 3.2;
 const HUB_MUSIC_VOLUME = 0.42;
 const VISIBLE_APPS_KEY = 'taurus_visible_apps';
 const EDGE_LIGHT_KEY = 'taurus_edge_light';
@@ -139,7 +140,8 @@ let gameMusicEnabled = true;
 let moderationVoiceEnabled = true;
 let rafId = null;
 let lastBubbleCollisionSound = 0;
-let bubbleCollisionSoundPending = false;
+let bubbleCollisionAudio = null;
+let bubbleCollisionAudioSrc = null;
 
 /** @type {{ app: object, x: number, y: number, vx: number, vy: number,
  *            r: number, el: HTMLElement, captured: number|null,
@@ -414,7 +416,6 @@ function finishCapture(bubble, e) {
 
   bubble.captured = null;
   el.releasePointerCapture(e.pointerId);
-  if (Math.hypot(bubble.vx, bubble.vy) > 4) maybePlayBubbleCollisionSound();
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
@@ -455,10 +456,10 @@ function updatePhysics() {
     const minY = b.r + SAFE_PADDING;
     const maxY = arenaH - b.r - SAFE_PADDING;
 
-    if (b.x < minX) { b.x = minX; b.vx =  Math.abs(b.vx) * RESTITUTION; maybePlayBubbleCollisionSound(); }
-    if (b.x > maxX) { b.x = maxX; b.vx = -Math.abs(b.vx) * RESTITUTION; maybePlayBubbleCollisionSound(); }
-    if (b.y < minY) { b.y = minY; b.vy =  Math.abs(b.vy) * RESTITUTION; maybePlayBubbleCollisionSound(); }
-    if (b.y > maxY) { b.y = maxY; b.vy = -Math.abs(b.vy) * RESTITUTION; maybePlayBubbleCollisionSound(); }
+    if (b.x < minX) { b.x = minX; b.vx =  Math.abs(b.vx) * RESTITUTION; maybePlayBubbleCollisionSound(Math.hypot(b.vx, b.vy)); }
+    if (b.x > maxX) { b.x = maxX; b.vx = -Math.abs(b.vx) * RESTITUTION; maybePlayBubbleCollisionSound(Math.hypot(b.vx, b.vy)); }
+    if (b.y < minY) { b.y = minY; b.vy =  Math.abs(b.vy) * RESTITUTION; maybePlayBubbleCollisionSound(Math.hypot(b.vx, b.vy)); }
+    if (b.y > maxY) { b.y = maxY; b.vy = -Math.abs(b.vy) * RESTITUTION; maybePlayBubbleCollisionSound(Math.hypot(b.vx, b.vy)); }
   }
 
   // 2. Bubble–bubble collisions (elastic)
@@ -521,7 +522,7 @@ function resolveCollision(a, b) {
       bubble.vy = (bubble.vy / spd) * MAX_SPEED;
     }
   });
-  maybePlayBubbleCollisionSound();
+  maybePlayBubbleCollisionSound(Math.abs(dot));
 }
 
 function renderBubbles() {
@@ -1180,18 +1181,24 @@ function playUiClick() {
   window.TaurusAudio?.playKey('hub', 'ui_click');
 }
 
-function maybePlayBubbleCollisionSound() {
+function maybePlayBubbleCollisionSound(impactSpeed = 0) {
+  if (audioMuted || impactSpeed < BUBBLE_COLLISION_SOUND_MIN_SPEED) return;
+  const src = window.TaurusAudio?.resolveAudioFile?.('hub', 'bubble_collision');
+  if (!src) return;
   const now = performance.now();
-  if (bubbleCollisionSoundPending) return;
   if (now - lastBubbleCollisionSound < BUBBLE_COLLISION_SOUND_THROTTLE_MS) return;
-  bubbleCollisionSoundPending = true;
-  Promise.resolve(window.TaurusAudio?.playKey('hub', 'bubble_collision'))
-    .then((played) => {
-      if (played) lastBubbleCollisionSound = performance.now();
-    })
-    .finally(() => {
-      bubbleCollisionSoundPending = false;
-    });
+
+  if (!bubbleCollisionAudio || bubbleCollisionAudioSrc !== src) {
+    bubbleCollisionAudio = new Audio(src);
+    bubbleCollisionAudio.loop = false;
+    bubbleCollisionAudioSrc = src;
+  }
+
+  bubbleCollisionAudio.pause();
+  bubbleCollisionAudio.currentTime = 0;
+  bubbleCollisionAudio.volume = Math.min(0.75, 0.28 + impactSpeed / 30);
+  lastBubbleCollisionSound = now;
+  bubbleCollisionAudio.play().catch(() => {});
 }
 
 /* ── Utility ─────────────────────────────────────────────────────────────── */

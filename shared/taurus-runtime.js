@@ -318,13 +318,19 @@
 
     const skipBtn = document.createElement('button');
     skipBtn.type = 'button';
-    skipBtn.textContent = '»';
     skipBtn.setAttribute('aria-label', 'Moderation überspringen');
+    skipBtn.innerHTML = `
+      <svg viewBox="0 0 28 28" width="28" height="28" aria-hidden="true" focusable="false">
+        <path d="M4.5 6.5 12 14l-7.5 7.5" fill="none" stroke="currentColor" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M14 6.5 21.5 14 14 21.5" fill="none" stroke="currentColor" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M24 6.5v15" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/>
+      </svg>
+    `;
     skipBtn.style.cssText = `
       position: absolute; top: 16px; right: 16px; width: 44px; height: 44px;
       display: grid; place-items: center; border: 1px solid rgba(255,255,255,0.14);
       border-radius: 999px; background: rgba(255,255,255,0.08); color: rgba(255,255,255,0.9);
-      padding: 0; font: inherit; font-size: 2rem; line-height: 1; font-weight: 900;
+      padding: 0; line-height: 1;
       cursor: pointer; touch-action: manipulation; opacity: 0; pointer-events: none;
       transform: translateY(-4px); transition: opacity 420ms ease, transform 420ms ease, background 180ms ease;
     `;
