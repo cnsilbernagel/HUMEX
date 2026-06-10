@@ -11,9 +11,8 @@ const NAME_MIN_POINTS = 4;
 const RESULT_INFO_MUSIC_DUCK_VOLUME = 0.2;
 const RESULT_INFO_MUSIC_DUCK_FADE_MS = 650;
 const RESULT_INFO_MUSIC_RESTORE_FADE_MS = 900;
-const CIRCLE_RADIAL_TOLERANCE = 0.16;
-const CIRCLE_MIN_ROUNDNESS = 0.84;
-const CIRCLE_ROUNDNESS_RANGE = 0.16;
+const DRAW_MIN_WIDTH = 2.35;
+const DRAW_MAX_WIDTH = 5.25;
 // 72 bins = 5° resolution across 360°, used to sample radial distance per angle segment for harmonic shape matching.
 const HARMONIC_ANALYSIS_BINS = 72;
 const HARMONIC_EPSILON = 1e-6;
@@ -81,6 +80,7 @@ PLAYERS.forEach(({ id }) => {
     nameImage: null,
     points: [],
     currentStroke: [],
+    currentStrokeWidths: [],
   };
 });
 
@@ -443,6 +443,7 @@ function onDown(e, canvas, player) {
   const ps = playerState[player.id];
   ps.activePointer = e.pointerId;
   ps.currentStroke = [];
+  ps.currentStrokeWidths = [];
 
   if (level.clearOnDown) {
     ps.points = [];
@@ -456,7 +457,16 @@ function onDown(e, canvas, player) {
 
   const pt = eventToCanvasPoint(e, canvas, player.rotated);
   ps.currentStroke.push(pt);
+  ps.currentStrokeWidths.push(DRAW_MAX_WIDTH);
   ps.points.push(pt);
+  ps.score = null;
+  updateScoreDisplay(player.id, null);
+  const freezeBtn = $id(`freeze${player.id}`);
+  if (freezeBtn) {
+    freezeBtn.disabled = true;
+    freezeBtn.classList.remove('freeze-btn--frozen');
+    freezeBtn.textContent = '✅ Einreichen';
+  }
 }
 
 function onMove(e, canvas, player) {
@@ -476,6 +486,7 @@ function onUp(e, canvas, player) {
   if (ps.activePointer !== e.pointerId) return;
   ps.activePointer = null;
   ps.currentStroke = [];
+  ps.currentStrokeWidths = [];
 
   if (gamePhase !== 'playing' || ps.frozen) return;
 
@@ -551,11 +562,16 @@ function addDrawingPoint(e, canvas, player) {
   ps.points.push(pt);
 
   const ctx = canvas.getContext('2d');
+  const distance = prev ? Math.hypot(pt.x - prev.x, pt.y - prev.y) : 0;
+  const lineWidth = clamp(DRAW_MAX_WIDTH - distance * 0.08, DRAW_MIN_WIDTH, DRAW_MAX_WIDTH);
+  ps.currentStrokeWidths.push(lineWidth);
   ctx.beginPath();
   ctx.strokeStyle = player.accentColor;
-  ctx.lineWidth = 3;
+  ctx.lineWidth = lineWidth;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
+  ctx.shadowColor = player.accentColor;
+  ctx.shadowBlur = 0.4;
   if (prev) {
     const beforePrev = ps.currentStroke[ps.currentStroke.length - 3];
     if (beforePrev) {
@@ -572,6 +588,8 @@ function addDrawingPoint(e, canvas, player) {
     ctx.lineTo(pt.x + 0.1, pt.y + 0.1);
   }
   ctx.stroke();
+  ctx.shadowBlur = 0;
+  updateLiveCircleScore(player.id);
 }
 
 function midpoint(a, b) {
@@ -579,6 +597,23 @@ function midpoint(a, b) {
     x: (a.x + b.x) / 2,
     y: (a.y + b.y) / 2,
   };
+}
+
+function updateLiveCircleScore(playerId) {
+  const ps = playerState[playerId];
+  if (!ps || ps.frozen) return;
+  const points = compactPoints(ps.points);
+  if (points.length < MIN_POINTS || points.length % 4 !== 0) return;
+  const score = getLevel().analyzer(points);
+  if (score === null) {
+    ps.score = null;
+    updateScoreDisplay(playerId, null);
+    return;
+  }
+  ps.score = score;
+  updateScoreDisplay(playerId, score);
+  const freezeBtn = $id(`freeze${playerId}`);
+  if (freezeBtn) freezeBtn.disabled = false;
 }
 
 function drawReferenceShape(canvas, points, level) {
@@ -650,63 +685,52 @@ function qualityColor(score) {
 }
 
 function analyzeShapeMetrics(points) {
-  if (points.length < MIN_POINTS) return null;
+  const clean = normalizeDrawingPoints(points);
+  if (clean.length < MIN_POINTS) return null;
 
-  const cx = points.reduce((s, p) => s + p.x, 0) / points.length;
-  const cy = points.reduce((s, p) => s + p.y, 0) / points.length;
-  const radii = points.map((p) => Math.hypot(p.x - cx, p.y - cy));
+  const fit = fitCircleToPoints(clean);
+  if (!fit || fit.r < MIN_RADIUS_CSS) return null;
+
+  const radii = clean.map((p) => Math.hypot(p.x - fit.cx, p.y - fit.cy));
   const avgR = radii.reduce((s, r) => s + r, 0) / radii.length;
-  const maxR = Math.max(...radii);
-  if (avgR < MIN_RADIUS_CSS) return null;
+  const deviations = radii.map((r) => Math.abs(r - avgR));
+  const stdR = Math.sqrt(deviations.reduce((s, d) => s + d * d, 0) / deviations.length);
+  const sortedDeviations = [...deviations].sort((a, b) => a - b);
+  const p95Deviation = sortedDeviations[Math.min(sortedDeviations.length - 1, Math.floor(sortedDeviations.length * 0.95))];
 
-  const variance = radii.reduce((s, r) => s + (r - avgR) ** 2, 0) / radii.length;
-  const stdR = Math.sqrt(variance);
-
-  const first = points[0];
-  const last = points[points.length - 1];
+  const first = clean[0];
+  const last = clean[clean.length - 1];
   const closureGap = Math.hypot(first.x - last.x, first.y - last.y);
   if (closureGap > avgR * MAX_CLOSURE_R) return null;
 
-  let perimeter = closureGap;
-  let twiceArea = 0;
-  for (let i = 0; i < points.length; i++) {
-    const p = points[i];
-    const next = points[(i + 1) % points.length];
-    twiceArea += p.x * next.y - next.x * p.y;
-    if (i < points.length - 1) {
-      perimeter += Math.hypot(next.x - p.x, next.y - p.y);
-    }
-  }
-  const area = Math.abs(twiceArea) / 2;
-  const roundnessScore = perimeter > 0
-    ? clamp((4 * Math.PI * area) / (perimeter * perimeter), 0, 1)
-    : 0;
-
-  const angles = points.map((p) => Math.atan2(p.y - cy, p.x - cx));
-  const sorted = [...angles].sort((a, b) => a - b);
-  let maxGap = 0;
-  for (let i = 1; i < sorted.length; i++) {
-    maxGap = Math.max(maxGap, sorted[i] - sorted[i - 1]);
-  }
-  maxGap = Math.max(maxGap, sorted[0] + 2 * Math.PI - sorted[sorted.length - 1]);
-  const coverageScore = Math.max(0, 1 - Math.max(0, maxGap - Math.PI / 3) / (Math.PI / 2));
-
-  const xs = points.map((p) => p.x);
-  const ys = points.map((p) => p.y);
+  const { area, perimeter } = pathAreaAndPerimeter(clean, closureGap);
+  const roundnessScore = perimeter > 0 ? clamp((4 * Math.PI * area) / (perimeter * perimeter), 0, 1) : 0;
+  const angles = clean.map((p) => Math.atan2(p.y - fit.cy, p.x - fit.cx));
+  const coverageScore = angularCoverageScore(angles);
+  const windingScore = windingTurns(clean, fit.cx, fit.cy);
+  const xs = clean.map((p) => p.x);
+  const ys = clean.map((p) => p.y);
   const bw = Math.max(...xs) - Math.min(...xs);
   const bh = Math.max(...ys) - Math.min(...ys);
+  const aspectScore = bw > 0 && bh > 0 ? Math.min(bw, bh) / Math.max(bw, bh) : 0;
+  const simplifiedVertices = countSimplifiedVertices(clean, avgR);
 
   return {
-    cx,
-    cy,
+    cx: fit.cx,
+    cy: fit.cy,
     avgR,
-    maxR,
+    maxR: Math.max(...radii),
     stdR,
+    p95Deviation,
+    radialDeviation: stdR / avgR,
+    p95RadialDeviation: p95Deviation / avgR,
     closureGap,
+    closureRatio: closureGap / avgR,
     roundnessScore,
     coverageScore,
-    aspectScore: bw > 0 && bh > 0 ? Math.min(bw, bh) / Math.max(bw, bh) : 0,
-    simplifiedVertices: countSimplifiedVertices(points, avgR),
+    windingScore,
+    aspectScore,
+    simplifiedVertices,
   };
 }
 
@@ -714,28 +738,154 @@ function analyzeCircle(points) {
   const m = analyzeShapeMetrics(points);
   if (!m) return null;
 
-  const radialDeviation = m.stdR / m.avgR;
-  const radialScore = clamp(1 - radialDeviation / 0.28, 0, 1);
-  const roundnessScore = clamp((m.roundnessScore - 0.55) / 0.38, 0, 1);
-  const aspectScore = clamp((m.aspectScore - 0.62) / 0.38, 0, 1);
-  const closureScore = Math.max(0, 1 - m.closureGap / (m.avgR * 1.4));
-  if (m.coverageScore < 0.35) return null;
+  if (m.coverageScore < 0.55 || m.windingScore < 0.55) return null;
+
+  const radialScore = clamp(1 - m.radialDeviation / 0.18, 0, 1);
+  const p95Score = clamp(1 - m.p95RadialDeviation / 0.36, 0, 1);
+  const roundnessScore = clamp((m.roundnessScore - 0.60) / 0.36, 0, 1);
+  const aspectScore = clamp((m.aspectScore - 0.64) / 0.36, 0, 1);
+  const coverageScore = clamp((m.coverageScore - 0.55) / 0.45, 0, 1);
+  const windingScore = clamp(1 - Math.abs(1 - m.windingScore) / 0.42, 0, 1);
+  const closureScore = clamp(1 - m.closureRatio / 0.62, 0, 1);
 
   const raw =
-    radialScore * 0.52 +
-    aspectScore * 0.18 +
-    closureScore * 0.14 +
-    m.coverageScore * 0.10 +
-    roundnessScore * 0.06;
+    radialScore * 0.40 +
+    p95Score * 0.14 +
+    roundnessScore * 0.20 +
+    aspectScore * 0.10 +
+    coverageScore * 0.07 +
+    windingScore * 0.06 +
+    closureScore * 0.03;
 
-  const uncapped = Math.round(Math.max(0, Math.min(1, raw)) * 100);
-  if (m.simplifiedVertices <= 4) return Math.min(uncapped, 6);
-  if (m.simplifiedVertices <= 6) return Math.min(uncapped, 24);
-  if (radialDeviation > 0.26) return Math.min(uncapped, 8);
-  if (radialDeviation > 0.21) return Math.min(uncapped, 18);
-  if (m.aspectScore < 0.58) return Math.min(uncapped, 16);
+  const uncapped = Math.round(clamp(raw, 0, 1) * 100);
+  let cap = 100;
+  if (m.simplifiedVertices <= 4) cap = Math.min(cap, 8);
+  else if (m.simplifiedVertices <= 5 && m.roundnessScore < 0.88) cap = Math.min(cap, 18);
+  else if (m.simplifiedVertices <= 6 && m.roundnessScore < 0.86) cap = Math.min(cap, 30);
 
-  return uncapped;
+  if (m.roundnessScore < 0.62) cap = Math.min(cap, 10);
+  else if (m.roundnessScore < 0.72) cap = Math.min(cap, 24);
+  else if (m.roundnessScore < 0.80) cap = Math.min(cap, 44);
+
+  if (m.radialDeviation > 0.32) cap = Math.min(cap, 8);
+  else if (m.radialDeviation > 0.25) cap = Math.min(cap, 20);
+  else if (m.radialDeviation > 0.19) cap = Math.min(cap, 42);
+
+  if (m.closureRatio > 0.95) cap = Math.min(cap, 38);
+  else if (m.closureRatio > 0.62) cap = Math.min(cap, 68);
+  if (m.aspectScore < 0.58) cap = Math.min(cap, 18);
+
+  return Math.min(uncapped, cap);
+}
+
+function normalizeDrawingPoints(points) {
+  const clean = [];
+  let prev = null;
+  points.forEach((p) => {
+    if (!p) return;
+    if (!prev || Math.hypot(p.x - prev.x, p.y - prev.y) >= 1.5) {
+      clean.push({ x: p.x, y: p.y });
+      prev = p;
+    }
+  });
+  return clean;
+}
+
+function fitCircleToPoints(points) {
+  let sumX = 0;
+  let sumY = 0;
+  let sumXX = 0;
+  let sumYY = 0;
+  let sumXY = 0;
+  let sumZ = 0;
+  let sumZX = 0;
+  let sumZY = 0;
+
+  points.forEach((p) => {
+    const z = p.x * p.x + p.y * p.y;
+    sumX += p.x;
+    sumY += p.y;
+    sumXX += p.x * p.x;
+    sumYY += p.y * p.y;
+    sumXY += p.x * p.y;
+    sumZ += z;
+    sumZX += z * p.x;
+    sumZY += z * p.y;
+  });
+
+  const solution = solve3x3(
+    [
+      [sumXX, sumXY, sumX],
+      [sumXY, sumYY, sumY],
+      [sumX, sumY, points.length],
+    ],
+    [sumZX, sumZY, sumZ]
+  );
+  if (!solution) return null;
+
+  const [a, b, c] = solution;
+  const cx = a / 2;
+  const cy = b / 2;
+  const rSquared = c + cx * cx + cy * cy;
+  if (!Number.isFinite(rSquared) || rSquared <= 0) return null;
+  return { cx, cy, r: Math.sqrt(rSquared) };
+}
+
+function solve3x3(matrix, vector) {
+  const a = matrix.map((row, idx) => [...row, vector[idx]]);
+  for (let col = 0; col < 3; col++) {
+    let pivot = col;
+    for (let row = col + 1; row < 3; row++) {
+      if (Math.abs(a[row][col]) > Math.abs(a[pivot][col])) pivot = row;
+    }
+    if (Math.abs(a[pivot][col]) < 1e-9) return null;
+    if (pivot !== col) [a[pivot], a[col]] = [a[col], a[pivot]];
+    const divisor = a[col][col];
+    for (let c = col; c < 4; c++) a[col][c] /= divisor;
+    for (let row = 0; row < 3; row++) {
+      if (row === col) continue;
+      const factor = a[row][col];
+      for (let c = col; c < 4; c++) a[row][c] -= factor * a[col][c];
+    }
+  }
+  return [a[0][3], a[1][3], a[2][3]];
+}
+
+function pathAreaAndPerimeter(points, closureGap) {
+  let perimeter = closureGap;
+  let twiceArea = 0;
+  for (let i = 0; i < points.length; i++) {
+    const p = points[i];
+    const next = points[(i + 1) % points.length];
+    twiceArea += p.x * next.y - next.x * p.y;
+    if (i < points.length - 1) perimeter += Math.hypot(next.x - p.x, next.y - p.y);
+  }
+  return {
+    area: Math.abs(twiceArea) / 2,
+    perimeter,
+  };
+}
+
+function angularCoverageScore(angles) {
+  const sorted = angles.map(normalizeAngle).sort((a, b) => a - b);
+  let maxGap = 0;
+  for (let i = 1; i < sorted.length; i++) maxGap = Math.max(maxGap, sorted[i] - sorted[i - 1]);
+  maxGap = Math.max(maxGap, sorted[0] + 2 * Math.PI - sorted[sorted.length - 1]);
+  return clamp(1 - maxGap / (Math.PI * 1.35), 0, 1);
+}
+
+function windingTurns(points, cx, cy) {
+  let total = 0;
+  let prev = Math.atan2(points[0].y - cy, points[0].x - cx);
+  for (let i = 1; i < points.length; i++) {
+    const current = Math.atan2(points[i].y - cy, points[i].x - cx);
+    let diff = current - prev;
+    while (diff > Math.PI) diff -= 2 * Math.PI;
+    while (diff < -Math.PI) diff += 2 * Math.PI;
+    total += diff;
+    prev = current;
+  }
+  return Math.abs(total) / (2 * Math.PI);
 }
 
 function countSimplifiedVertices(points, avgR) {
@@ -966,6 +1116,7 @@ function applyLevelUI() {
     ps.activePointer = null;
     ps.points = [];
     ps.currentStroke = [];
+    ps.currentStrokeWidths = [];
 
     updateScoreDisplay(id, null);
 

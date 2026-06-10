@@ -13,9 +13,9 @@
      2. Reader view   – PDF rendered via PDF.js, page-flip animation on swipe/tap
 
    Page layout:
-     • Page 1            → single A4 portrait (front cover)
-     • Pages 2 .. N-1   → double-page spreads (two A4 side by side)
-     • Page N            → single A4 portrait (back cover)
+     • PDF.js normalizes mixed PDF pages into uniform StPageFlip pages.
+     • Landscape PDF spreads are split into left/right virtual book pages.
+     • StPageFlip handles the cover, double-page view and page turn physics.
 
    Magazines are stored in magazines/ and listed in magazines/catalog.json.
    See magazines/README.md for instructions on adding new issues.
@@ -30,7 +30,6 @@ if (typeof pdfjsLib !== 'undefined') {
 
 /* ── Constants ───────────────────────────────────────────────────────────── */
 const CATALOG_URL   = 'magazines/catalog.json';
-const FLIP_HALF_MS  = 280; /* must match CSS animation duration */
 const TOUCH_BLOCK   = 600; /* ms to suppress synthetic click after pointerdown */
 
 /*
@@ -58,9 +57,9 @@ const zones = {};
 [1, 2, 3, 4].forEach((n) => {
   zones[n] = {
     pdfDoc:        null,
-    currentSpread: 0,
-    spreads:       [],   /* array of spread descriptors built by buildSpreads() */
+    currentPage:   1,
     totalPages:    0,
+    virtualPages:  [],
     isFlipping:    false,
     zoomScale:     1,
     panX:          0,
@@ -73,6 +72,9 @@ const zones = {};
     flipSerial:    0,
     lastAreaW:      0,
     lastAreaH:      0,
+    pageFlip:       null,
+    renderedPages: new Set(),
+    pageRenderSerials: new Map(),
   };
 });
 function getMagazineReaderCount() {
@@ -92,12 +94,12 @@ let resizeTimer = null;
 
 /* ── Utility ─────────────────────────────────────────────────────────────── */
 
-function delay(ms) {
-  return new Promise((r) => setTimeout(r, ms));
-}
-
 function clamp(value, min, max) {
   return Math.max(min, Math.min(max, value));
+}
+
+function nextFrame() {
+  return new Promise((resolve) => requestAnimationFrame(() => resolve()));
 }
 
 function getFlipAreaRect(zoneNum) {
@@ -144,6 +146,46 @@ function applyZoomTransform(zoneNum) {
   pages.style.transform = `translate(${z.panX}px, ${z.panY}px) scale(${z.zoomScale})`;
 }
 
+function hasStPageFlip() {
+  return !!(window.St && typeof window.St.PageFlip === 'function');
+}
+
+function getPageFlipLoader(pageFlip) {
+  return pageFlip?.loadFromHTML || pageFlip?.loadFromHtml;
+}
+
+function ensureFlipPages(zoneNum) {
+  const wrapper = document.getElementById(`flip-wrapper-${zoneNum}`);
+  if (!wrapper) return null;
+
+  let pages = document.getElementById(`flip-pages-${zoneNum}`);
+  if (!pages) {
+    pages = document.createElement('div');
+    pages.className = 'flip-pages';
+    pages.id = `flip-pages-${zoneNum}`;
+    wrapper.appendChild(pages);
+  }
+
+  return pages;
+}
+
+function destroyPageFlip(zoneNum) {
+  const z = zones[zoneNum];
+  if (z.pageFlip?.destroy) {
+    try { z.pageFlip.destroy(); } catch (err) { console.warn('StPageFlip destroy failed:', err); }
+  }
+  z.pageFlip = null;
+  z.renderedPages.clear();
+  z.pageRenderSerials.clear();
+
+  const pages = ensureFlipPages(zoneNum);
+  if (pages) {
+    pages.className = 'flip-pages';
+    pages.style.transform = '';
+    pages.innerHTML = '';
+  }
+}
+
 function resetZoom(zoneNum) {
   const z = zones[zoneNum];
   z.zoomScale = 1;
@@ -154,42 +196,37 @@ function resetZoom(zoneNum) {
   applyZoomTransform(zoneNum);
 }
 
-/**
- * Render one PDF page sharply into a canvas.
- *
- * The canvas is displayed at CSS size (`cssViewport`) but rendered internally
- * at high resolution for sharpness on large displays.
- */
-async function renderPdfPageToCanvas(page, canvas, cssViewport, shouldApply = () => true) {
-  const cssW = Math.max(1, Math.floor(cssViewport.width));
-  const cssH = Math.max(1, Math.floor(cssViewport.height));
+async function renderPdfSliceToCanvas(page, slice, canvas, cssW, cssH, shouldApply = () => true) {
+  const targetCssW = Math.max(1, Math.floor(cssW));
+  const targetCssH = Math.max(1, Math.floor(cssH));
+  const unscaled = page.getViewport({ scale: 1 });
+
+  const sliceX = slice === 'right' ? unscaled.width / 2 : 0;
+  const sliceW = slice === 'full' ? unscaled.width : unscaled.width / 2;
+  const sliceH = unscaled.height;
 
   let quality = Math.max(PDF_RENDER_QUALITY, window.devicePixelRatio || 1);
-  if (window.visualViewport?.scale) {
-    quality = Math.max(quality, (window.devicePixelRatio || 1) * window.visualViewport.scale);
-  }
+  const displayScale = Math.min(targetCssW / sliceW, targetCssH / sliceH);
+  let renderScale = displayScale * quality;
+  let fullW = Math.floor(unscaled.width * renderScale);
+  let fullH = Math.floor(unscaled.height * renderScale);
 
-  let renderW = Math.floor(cssW * quality);
-  let renderH = Math.floor(cssH * quality);
-
-  const pixelCount = renderW * renderH;
+  const pixelCount = fullW * fullH;
   if (pixelCount > PDF_MAX_CANVAS_PIXELS) {
     const safeScale = Math.sqrt(PDF_MAX_CANVAS_PIXELS / pixelCount);
     quality *= safeScale;
-    renderW = Math.floor(cssW * quality);
-    renderH = Math.floor(cssH * quality);
+    renderScale = displayScale * quality;
+    fullW = Math.floor(unscaled.width * renderScale);
+    fullH = Math.floor(unscaled.height * renderScale);
   }
 
-  const renderViewport = page.getViewport({ scale: cssViewport.scale * quality });
   const bufferCanvas = document.createElement('canvas');
   const bufferCtx = bufferCanvas.getContext('2d', { alpha: false, desynchronized: true });
-
-  bufferCanvas.width  = Math.max(1, Math.floor(renderViewport.width));
+  const renderViewport = page.getViewport({ scale: renderScale });
+  bufferCanvas.width = Math.max(1, Math.floor(renderViewport.width));
   bufferCanvas.height = Math.max(1, Math.floor(renderViewport.height));
-  bufferCtx.setTransform(1, 0, 0, 1, 0, 0);
-  bufferCtx.imageSmoothingEnabled = true;
-  bufferCtx.imageSmoothingQuality = 'high';
-  bufferCtx.clearRect(0, 0, bufferCanvas.width, bufferCanvas.height);
+  bufferCtx.fillStyle = '#fff';
+  bufferCtx.fillRect(0, 0, bufferCanvas.width, bufferCanvas.height);
   if (!shouldApply()) return false;
 
   await page.render({
@@ -198,23 +235,33 @@ async function renderPdfPageToCanvas(page, canvas, cssViewport, shouldApply = ()
     intent: 'display',
     background: 'rgb(255,255,255)',
   }).promise;
-
   if (!shouldApply()) return false;
 
-  const targetCtx = canvas.getContext('2d', { alpha: false, desynchronized: true });
-  canvas.width  = bufferCanvas.width;
-  canvas.height = bufferCanvas.height;
-  canvas.style.width  = `${cssW}px`;
-  canvas.style.height = `${cssH}px`;
+  const targetScale = quality;
+  const targetW = Math.max(1, Math.floor(targetCssW * targetScale));
+  const targetH = Math.max(1, Math.floor(targetCssH * targetScale));
+  const sourceX = Math.floor(sliceX * renderScale);
+  const sourceW = Math.floor(sliceW * renderScale);
+  const sourceH = Math.floor(sliceH * renderScale);
+  const fittedW = Math.floor(sliceW * displayScale * targetScale);
+  const fittedH = Math.floor(sliceH * displayScale * targetScale);
+  const dx = Math.floor((targetW - fittedW) / 2);
+  const dy = Math.floor((targetH - fittedH) / 2);
+
+  canvas.width = targetW;
+  canvas.height = targetH;
+  canvas.style.width = `${targetCssW}px`;
+  canvas.style.height = `${targetCssH}px`;
   canvas.style.imageRendering = 'auto';
   canvas.style.transform = 'translateZ(0)';
   canvas.style.backfaceVisibility = 'hidden';
 
-  targetCtx.setTransform(1, 0, 0, 1, 0, 0);
+  const targetCtx = canvas.getContext('2d', { alpha: false, desynchronized: true });
+  targetCtx.fillStyle = '#fff';
+  targetCtx.fillRect(0, 0, targetW, targetH);
   targetCtx.imageSmoothingEnabled = true;
   targetCtx.imageSmoothingQuality = 'high';
-  targetCtx.clearRect(0, 0, canvas.width, canvas.height);
-  targetCtx.drawImage(bufferCanvas, 0, 0);
+  targetCtx.drawImage(bufferCanvas, sourceX, 0, sourceW, sourceH, dx, dy, fittedW, fittedH);
   return true;
 }
 
@@ -249,51 +296,6 @@ async function loadCatalog() {
     console.error('Katalog konnte nicht geladen werden:', err);
     catalog = [];
   }
-}
-
-/* ── Spread calculation ──────────────────────────────────────────────────── */
-
-/**
- * Build an ordered list of "spreads" for a magazine with `totalPages` pages.
- *
- * Each spread is an object with:
- *   { type: 'single', pages: [n] }          – one A4 page (cover / back cover)
- *   { type: 'spread', pages: [left, right] } – two A4 pages side by side
- *
- * Rules:
- *   • Page 1  is always a single (front cover).
- *   • Page N  is always a single (back cover), when N > 1.
- *   • All inner pages (2 … N-1) are paired as consecutive double-page spreads.
- *   • If there is an odd number of inner pages, the last inner page is shown
- *     as a single (no blank right side is added).
- */
-function buildSpreads(totalPages) {
-  const spreads = [];
-  if (totalPages <= 0) return spreads;
-
-  /* Front cover */
-  spreads.push({ type: 'single', pages: [1] });
-
-  if (totalPages === 1) return spreads;
-
-  /* Inner pages as double spreads */
-  let p = 2;
-  const lastInner = totalPages - 1;
-  while (p <= lastInner) {
-    if (p + 1 <= lastInner) {
-      spreads.push({ type: 'spread', pages: [p, p + 1] });
-      p += 2;
-    } else {
-      /* Lone inner page (odd count of inner pages) */
-      spreads.push({ type: 'single', pages: [p] });
-      p += 1;
-    }
-  }
-
-  /* Back cover */
-  spreads.push({ type: 'single', pages: [totalPages] });
-
-  return spreads;
 }
 
 /* ── Zone DOM builder ────────────────────────────────────────────────────── */
@@ -332,10 +334,7 @@ function buildZone(n) {
     </div>
     <div class="flip-area" id="flip-area-${n}">
       <div class="flip-wrapper" id="flip-wrapper-${n}">
-        <div class="flip-pages" id="flip-pages-${n}">
-          <canvas class="flip-canvas"           id="flip-canvas-left-${n}"></canvas>
-          <canvas class="flip-canvas flip-canvas--right" id="flip-canvas-right-${n}"></canvas>
-        </div>
+        <div class="flip-pages" id="flip-pages-${n}"></div>
       </div>
       <!-- Loading / error overlay -->
       <div class="flip-overlay" id="flip-overlay-${n}">
@@ -421,28 +420,40 @@ async function openMagazine(zoneNum, mag) {
 
   /* Reset state */
   z.pdfDoc        = null;
-  z.currentSpread = 0;
-  z.spreads       = [];
+  z.currentPage   = 1;
   z.totalPages    = 0;
+  z.virtualPages  = [];
   z.isFlipping    = false;
   z.renderSerial += 1;
   z.flipSerial += 1;
+  destroyPageFlip(zoneNum);
   resetZoom(zoneNum);
 
   try {
     const url    = `magazines/${mag.file}`;
     const pdfDoc = await pdfjsLib.getDocument(url).promise;
     z.pdfDoc     = pdfDoc;
-    z.totalPages = pdfDoc.numPages;
-    z.spreads    = buildSpreads(z.totalPages);
+    z.virtualPages = await buildVirtualPages(pdfDoc);
+    z.totalPages = z.virtualPages.length;
 
-    const didRender = await renderSpread(zoneNum, 0);
+    if (!hasStPageFlip()) {
+      throw new Error('StPageFlip wurde nicht geladen. Bitte lib/page-flip.browser.min.js prüfen.');
+    }
+
+    const didRender = await setupPageFlipBook(zoneNum);
     if (!didRender) throw new Error('Erste Magazinseite konnte nicht gerendert werden.');
     updatePageCounter(zoneNum);
     hideOverlay(zoneNum);
   } catch (err) {
     console.error(`Fehler beim Laden von ${mag.file}:`, err);
-    showOverlay(zoneNum, true, `Magazin konnte nicht geladen werden.\n(${mag.file})`);
+    const missingFlip = !hasStPageFlip();
+    showOverlay(
+      zoneNum,
+      true,
+      missingFlip
+        ? 'StPageFlip fehlt oder ist unvollständig.\nBitte lib/page-flip.browser.min.js ersetzen.'
+        : `Magazin konnte nicht geladen werden.\n(${mag.file})`
+    );
   }
 }
 
@@ -454,93 +465,174 @@ function closeReader(zoneNum) {
   z.isFlipping = false;
   z.renderSerial += 1;
   z.flipSerial += 1;
+  destroyPageFlip(zoneNum);
   resetZoom(zoneNum);
 
   document.getElementById(`view-reader-${zoneNum}`).classList.add('zone__view--hidden');
   document.getElementById(`view-library-${zoneNum}`).classList.remove('zone__view--hidden');
 }
 
-/* ── Spread rendering ────────────────────────────────────────────────────── */
+/* ── StPageFlip PDF rendering ────────────────────────────────────────────── */
+
+function getBookPageElement(zoneNum, pageNum) {
+  return document.querySelector(`#flip-pages-${zoneNum} .flip-book-page[data-page-num="${pageNum}"]`);
+}
+
+function buildBookPageMarkup(pageNum) {
+  return `
+    <article class="flip-book-page" data-page-num="${pageNum}" aria-label="Seite ${pageNum}">
+      <div class="flip-book-page__inner">
+        <canvas class="flip-canvas flip-canvas--book"></canvas>
+      </div>
+    </article>
+  `;
+}
+
+async function buildVirtualPages(pdfDoc) {
+  const virtualPages = [];
+  for (let pageNum = 1; pageNum <= pdfDoc.numPages; pageNum += 1) {
+    const page = await pdfDoc.getPage(pageNum);
+    const viewport = page.getViewport({ scale: 1 });
+    const ratio = viewport.width / Math.max(1, viewport.height);
+
+    if (ratio > 1.22) {
+      virtualPages.push({ pdfPage: pageNum, slice: 'left', label: `${pageNum} links` });
+      virtualPages.push({ pdfPage: pageNum, slice: 'right', label: `${pageNum} rechts` });
+    } else {
+      virtualPages.push({ pdfPage: pageNum, slice: 'full', label: `${pageNum}` });
+    }
+  }
+  return virtualPages;
+}
+
+function getBookPageSize(areaW, areaH) {
+  const availableW = Math.max(180, areaW - 92);
+  const availableH = Math.max(160, areaH - 76);
+  const pageRatio = Math.SQRT2;
+  let pageH = availableH;
+  let pageW = pageH / pageRatio;
+
+  if (pageW * 2 > availableW) {
+    pageW = availableW / 2;
+    pageH = pageW * pageRatio;
+  }
+
+  return {
+    width: Math.max(160, Math.floor(pageW)),
+    height: Math.max(220, Math.floor(pageH)),
+  };
+}
+
+async function setupPageFlipBook(zoneNum, startPage = zones[zoneNum].currentPage || 1) {
+  const z = zones[zoneNum];
+  const area = document.getElementById(`flip-area-${zoneNum}`);
+  if (!z.pdfDoc || !area || !hasStPageFlip()) return false;
+  const targetPage = clamp(startPage, 1, Math.max(1, z.totalPages));
+  destroyPageFlip(zoneNum);
+  const pages = ensureFlipPages(zoneNum);
+  if (!pages) return false;
+
+  pages.classList.add('flip-pages--book');
+  pages.style.transform = '';
+  pages.innerHTML = Array.from({ length: z.totalPages }, (_, i) => buildBookPageMarkup(i + 1)).join('');
+
+  const rect = area.getBoundingClientRect();
+  const areaW = Math.max(1, Math.floor(rect.width || area.clientWidth || 600));
+  const areaH = Math.max(1, Math.floor(rect.height || area.clientHeight || 420));
+  const pageSize = getBookPageSize(areaW, areaH);
+
+  z.pageFlip = new window.St.PageFlip(pages, {
+    width: pageSize.width,
+    height: pageSize.height,
+    size: 'fixed',
+    showCover: z.virtualPages[0]?.slice === 'full',
+    usePortrait: false,
+    mobileScrollSupport: false,
+    useMouseEvents: false,
+    maxShadowOpacity: 0.22,
+    flippingTime: 650,
+  });
+
+  const pageEls = Array.from(pages.querySelectorAll('.flip-book-page'));
+  const loadFromHtml = getPageFlipLoader(z.pageFlip);
+  if (typeof loadFromHtml !== 'function') return false;
+  loadFromHtml.call(z.pageFlip, pageEls);
+  if (targetPage > 1 && typeof z.pageFlip.turnToPage === 'function') {
+    z.pageFlip.turnToPage(targetPage - 1);
+  }
+  z.pageFlip.on('flip', (event) => {
+    const nextIndex = Number(event?.data ?? 0);
+    if (!Number.isFinite(nextIndex)) return;
+    z.currentPage = clamp(Math.round(nextIndex) + 1, 1, Math.max(1, z.totalPages));
+    updatePageCounter(zoneNum);
+    renderNeighborPages(zoneNum, z.currentPage);
+  });
+
+  z.currentPage = targetPage;
+  z.lastAreaW = areaW;
+  z.lastAreaH = areaH;
+  await nextFrame();
+  const didRender = await renderPage(zoneNum, targetPage);
+  renderPage(zoneNum, targetPage + 1);
+  renderPage(zoneNum, targetPage - 1);
+  return didRender;
+}
+
+async function renderNeighborPages(zoneNum, pageNum) {
+  await renderPage(zoneNum, pageNum);
+  await renderPage(zoneNum, pageNum + 1);
+  await renderPage(zoneNum, pageNum - 1);
+  await renderPage(zoneNum, pageNum + 2);
+  await renderPage(zoneNum, pageNum + 3);
+}
+
+function getNextBookPage(zoneNum, direction) {
+  const z = zones[zoneNum];
+  const hasCover = z.pageFlip?.getSettings?.().showCover !== false;
+  if (direction === 'next') {
+    return hasCover && z.currentPage <= 1 ? 2 : z.currentPage + 2;
+  }
+  return hasCover && z.currentPage <= 2 ? 1 : Math.max(1, z.currentPage - 2);
+}
 
 /**
- * Render the spread at `spreadIdx` into the two canvas elements of `zoneNum`.
- * For single-page spreads only the left canvas is shown.
- * For double-page spreads both canvases are shown side by side.
+ * Render one PDF page into one StPageFlip page.
  */
-async function renderSpread(zoneNum, spreadIdx) {
+async function renderPage(zoneNum, pageNum) {
   const z = zones[zoneNum];
   if (!z.pdfDoc) return false;
 
-  const renderId = ++z.renderSerial;
-  const spread = z.spreads[spreadIdx];
-  if (!spread) return false;
+  if (pageNum < 1 || pageNum > z.totalPages) return false;
+  if (z.renderedPages.has(pageNum)) return true;
+  const virtualPage = z.virtualPages[pageNum - 1];
+  if (!virtualPage) return false;
 
-  const area        = document.getElementById(`flip-area-${zoneNum}`);
-  const canvasLeft  = document.getElementById(`flip-canvas-left-${zoneNum}`);
-  const canvasRight = document.getElementById(`flip-canvas-right-${zoneNum}`);
-  if (!area || !canvasLeft || !canvasRight) return false;
+  const renderId = (z.pageRenderSerials.get(pageNum) || 0) + 1;
+  z.pageRenderSerials.set(pageNum, renderId);
 
-  const areaRect = area.getBoundingClientRect();
-  const areaW = Math.max(1, Math.floor(areaRect.width  || area.clientWidth  || 400));
-  const areaH = Math.max(1, Math.floor(areaRect.height || area.clientHeight || 300));
-  z.lastAreaW = areaW;
-  z.lastAreaH = areaH;
+  const pageEl = getBookPageElement(zoneNum, pageNum);
+  const pageInner = pageEl?.querySelector('.flip-book-page__inner');
+  const canvas = pageEl?.querySelector('.flip-canvas--book') || null;
+  if (!pageEl || !pageInner || !canvas) return false;
 
-  if (spread.type === 'single') {
-    /* Hide right canvas */
-    canvasRight.style.display = 'none';
+  const settings = z.pageFlip?.getSettings?.();
+  const pageW = Math.max(1, Math.floor(settings?.width || pageEl.clientWidth || 320));
+  const pageH = Math.max(1, Math.floor(settings?.height || pageEl.clientHeight || 450));
 
-    const page     = await z.pdfDoc.getPage(spread.pages[0]);
-    if (renderId !== z.renderSerial || !z.pdfDoc) return false;
+  const page = await z.pdfDoc.getPage(virtualPage.pdfPage);
+  if (z.pageRenderSerials.get(pageNum) !== renderId || !z.pdfDoc) return false;
 
-    const unscaled = page.getViewport({ scale: 1 });
-    const scale    = Math.min(areaW / unscaled.width, areaH / unscaled.height) * 0.985;
-    const viewport = page.getViewport({ scale });
+  const didRender = await renderPdfSliceToCanvas(
+    page,
+    virtualPage.slice,
+    canvas,
+    pageW,
+    pageH,
+    () => z.pageRenderSerials.get(pageNum) === renderId && !!z.pdfDoc
+  );
+  if (!didRender || z.pageRenderSerials.get(pageNum) !== renderId || !z.pdfDoc) return false;
 
-    const didRender = await renderPdfPageToCanvas(
-      page,
-      canvasLeft,
-      viewport,
-      () => renderId === z.renderSerial && !!z.pdfDoc
-    );
-    if (!didRender || renderId !== z.renderSerial || !z.pdfDoc) return false;
-
-  } else {
-    /* Show right canvas – each page gets roughly half the available width */
-    canvasRight.style.display = 'block';
-
-    const gap   = 3; /* px – matches CSS gap on .flip-pages */
-    const halfW = Math.floor((areaW - gap) / 2);
-
-    /* Use the left page's aspect ratio to compute a shared scale */
-    const pageLeft = await z.pdfDoc.getPage(spread.pages[0]);
-    if (renderId !== z.renderSerial || !z.pdfDoc) return false;
-
-    const unscaled = pageLeft.getViewport({ scale: 1 });
-    const scale    = Math.min(halfW / unscaled.width, areaH / unscaled.height) * 0.985;
-    const vpLeft   = pageLeft.getViewport({ scale });
-
-    const leftRendered = await renderPdfPageToCanvas(
-      pageLeft,
-      canvasLeft,
-      vpLeft,
-      () => renderId === z.renderSerial && !!z.pdfDoc
-    );
-    if (!leftRendered || renderId !== z.renderSerial || !z.pdfDoc) return false;
-
-    const pageRight = await z.pdfDoc.getPage(spread.pages[1]);
-    if (renderId !== z.renderSerial || !z.pdfDoc) return false;
-
-    const vpRight = pageRight.getViewport({ scale });
-    const rightRendered = await renderPdfPageToCanvas(
-      pageRight,
-      canvasRight,
-      vpRight,
-      () => renderId === z.renderSerial && !!z.pdfDoc
-    );
-    if (!rightRendered || renderId !== z.renderSerial || !z.pdfDoc) return false;
-  }
-
+  z.renderedPages.add(pageNum);
   applyZoomTransform(zoneNum);
   return true;
 }
@@ -560,7 +652,7 @@ function scheduleReaderRerender() {
       const areaH = Math.max(1, Math.floor(rect.height || area.clientHeight || 0));
       if (areaW === z.lastAreaW && areaH === z.lastAreaH) return;
 
-      renderSpread(zoneNum, z.currentSpread);
+      setupPageFlipBook(zoneNum, z.currentPage);
     });
   }, RESIZE_RERENDER_DELAY);
 }
@@ -570,14 +662,12 @@ function updatePageCounter(zoneNum) {
   const el = document.getElementById(`reader-pages-${zoneNum}`);
   if (!el) return;
 
-  const spread = z.spreads[z.currentSpread];
-  if (!spread) { el.textContent = ''; return; }
-
-  const total = z.totalPages;
-  if (spread.type === 'single') {
-    el.textContent = `${spread.pages[0]} / ${total}`;
+  if (!z.totalPages) { el.textContent = ''; return; }
+  const hasCover = z.pageFlip?.getSettings?.().showCover !== false;
+  if ((hasCover && z.currentPage <= 1) || z.currentPage >= z.totalPages) {
+    el.textContent = `${z.currentPage} / ${z.totalPages}`;
   } else {
-    el.textContent = `${spread.pages[0]}–${spread.pages[1]} / ${total}`;
+    el.textContent = `${z.currentPage}–${Math.min(z.currentPage + 1, z.totalPages)} / ${z.totalPages}`;
   }
 }
 
@@ -588,39 +678,15 @@ async function flipPage(zoneNum, direction) {
   if (z.isFlipping || !z.pdfDoc) return;
   if (z.zoomScale > 1.01) return;
 
-  const newSpread = z.currentSpread + (direction === 'next' ? 1 : -1);
-  if (newSpread < 0 || newSpread >= z.spreads.length) return;
+  const newPage = getNextBookPage(zoneNum, direction);
+  if (newPage < 1 || newPage > z.totalPages) return;
 
   z.isFlipping = true;
-  const currentFlipSerial = ++z.flipSerial;
-
-  const wrapper  = document.getElementById(`flip-wrapper-${zoneNum}`);
-  const inClass  = `flip-wrapper--in-${direction}`;
-
-  let didRender = false;
-  try {
-    didRender = await renderSpread(zoneNum, newSpread);
-  } catch (err) {
-    console.error(`Fehler beim Rendern von Spread ${newSpread} in Zone ${zoneNum}:`, err);
-  }
-  if (!didRender || currentFlipSerial !== z.flipSerial) {
-    z.isFlipping = false;
-    return;
-  }
-
-  z.currentSpread = newSpread;
-  updatePageCounter(zoneNum);
-
-  if (z.mode !== 'reading' || z.currentSpread !== newSpread) {
-    z.isFlipping = false;
-    return;
-  }
-
-  wrapper.classList.add(inClass);
-  await delay(FLIP_HALF_MS);
-  wrapper.classList.remove(inClass);
-
-  z.isFlipping = false;
+  await renderPage(zoneNum, newPage);
+  await renderPage(zoneNum, newPage + 1);
+  if (direction === 'next') z.pageFlip?.flipNext();
+  else z.pageFlip?.flipPrev();
+  setTimeout(() => { z.isFlipping = false; }, 720);
 }
 
 /* ── Swipe / tap detection ───────────────────────────────────────────────── */

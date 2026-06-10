@@ -60,7 +60,7 @@ window.TAURUS_AUDIO_CONFIG = {
     'magazin-reader': {
       detail_voice: null,
       intro_voice: 'magazin-moderation.mp3',
-      background_music: 'homescreen-3.mp3',
+      background_music: 'magazin-background.mp3',
       intro_icon: '📖',
       intro_eyebrow: 'Magazine',
       intro_text: 'Willkommen im Magazin-Archiv! Wählt eine Ausgabe aus und blättert gemeinsam durch die Magazine. Jeder Leser hat seinen eigenen Bereich und kann unabhängig stöbern, zoomen und spannende Seiten entdecken.',
