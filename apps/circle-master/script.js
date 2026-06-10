@@ -101,13 +101,9 @@ document.addEventListener('DOMContentLoaded', () => {
   Promise.resolve(window.TaurusRuntime?.awaitLaunchStart?.()).then(boot);
 
   $id('playAgainBtn')?.addEventListener('click', () => {
-    restartGameKeepNames();
-  });
-  document.querySelectorAll('a[href="../../"]').forEach((link) => {
-    link.addEventListener('click', (e) => {
-      e.preventDefault();
-      navigateWithFade(link.href);
-    });
+    window.TaurusRuntime?.runScreenTransition
+      ? window.TaurusRuntime.runScreenTransition(restartGameKeepNames)
+      : restartGameKeepNames();
   });
   $id('readyNextBtn')?.addEventListener('click', () => {
     $id('readyOverlay').hidden = true;
@@ -378,6 +374,7 @@ function makeNameOverlay(player) {
 
 function startNameEntry() {
   gamePhase = 'name-entry';
+  document.body.classList.remove('cm-body--pre-name-entry');
   document.body.classList.add('cm-body--name-entry');
   stopTimerWarningAudio();
   hideCountdownOverlay();
@@ -427,6 +424,7 @@ function confirmPlayerName(playerId) {
 function finishNameEntry() {
   if (gamePhase !== 'name-entry') return;
   document.body.classList.remove('cm-body--name-entry');
+  document.body.classList.add('cm-body--pre-name-entry');
   PLAYERS.forEach(({ id }) => $id(`nameEntry${id}`)?.remove());
   startCountdown();
 }
@@ -933,18 +931,6 @@ function perpendicularDistance(point, start, end) {
   return Math.hypot(point.x - x, point.y - y);
 }
 
-function navigateWithFade(targetHref) {
-  const overlay = document.createElement('div');
-  overlay.className = 'nav-fade';
-  document.body.appendChild(overlay);
-  requestAnimationFrame(() => {
-    overlay.classList.add('nav-fade--visible');
-  });
-  setTimeout(() => {
-    window.location.href = targetHref;
-  }, 650);
-}
-
 function analyzeRegularPolygon(points, sides) {
   const m = analyzeShapeMetrics(points);
   if (!m || m.coverageScore < 0.25) return null;
@@ -1178,6 +1164,7 @@ function restartGameKeepNames() {
 function startCountdown() {
   gamePhase = 'countdown';
   document.body.classList.remove('cm-body--name-entry');
+  document.body.classList.add('cm-body--pre-name-entry');
   stopTimerWarningAudio();
   window.TaurusAudio?.playKey?.('global', 'countdown');
   const level = getLevel();
@@ -1237,6 +1224,7 @@ function hideCountdownOverlay() {
 
 function startLevel() {
   gamePhase = 'playing';
+  document.body.classList.remove('cm-body--pre-name-entry');
   timeLeft = GAME_DURATION;
   lastTimerWarningSecond = null;
   window.TaurusAudio?.startAppBackgroundMusic?.('circle-master', { volume: 0, fadeTo: 1, fadeMs: 900 });

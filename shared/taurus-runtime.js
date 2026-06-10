@@ -10,6 +10,7 @@
   const INTRO_MUSIC_DUCK_VOLUME = 0.2;
   const INTRO_MUSIC_DUCK_FADE_MS = 700;
   const INTRO_MUSIC_RESTORE_FADE_MS = 900;
+  const NAV_TRANSITION_DURATION_MS = 650;
   const VALID_PLAYER_COUNTS = [2, 3, 4];
   const DEFAULT_PLAYER_COUNT = 4;
   const runtimeScriptSrc = document.currentScript?.src || '';
@@ -238,6 +239,63 @@
     });
   }
 
+  function createNavigationFadeOverlay() {
+    const overlay = document.createElement('div');
+    overlay.className = 'taurus-nav-transition';
+    const isLight = getTheme() === 'light';
+    overlay.style.cssText = `
+      position: fixed; inset: 0; z-index: 10000; pointer-events: none;
+      background: ${isLight ? '#f6f7fb' : 'var(--bg, #080812)'};
+      opacity: 0; transition: opacity ${NAV_TRANSITION_DURATION_MS}ms ease;
+    `;
+    document.body.appendChild(overlay);
+    requestAnimationFrame(() => { overlay.style.opacity = '1'; });
+    return overlay;
+  }
+
+  function runScreenTransition(callback, opts = {}) {
+    const overlay = createNavigationFadeOverlay();
+    if (opts.fadeAppMusic !== false) fadeAppMusicTo(0, NAV_TRANSITION_DURATION_MS);
+    setTimeout(() => {
+      if (typeof callback === 'function') callback();
+      requestAnimationFrame(() => {
+        overlay.style.opacity = '0';
+        setTimeout(() => overlay.remove(), NAV_TRANSITION_DURATION_MS);
+      });
+    }, NAV_TRANSITION_DURATION_MS);
+  }
+
+  function navigateWithTransition(targetHref, opts = {}) {
+    createNavigationFadeOverlay();
+    if (opts.fadeAppMusic !== false) fadeAppMusicTo(0, NAV_TRANSITION_DURATION_MS);
+    setTimeout(() => {
+      window.location.href = targetHref;
+    }, NAV_TRANSITION_DURATION_MS);
+  }
+
+  function reloadWithTransition(opts = {}) {
+    createNavigationFadeOverlay();
+    if (opts.fadeAppMusic !== false) fadeAppMusicTo(0, NAV_TRANSITION_DURATION_MS);
+    setTimeout(() => {
+      window.location.reload();
+    }, NAV_TRANSITION_DURATION_MS);
+  }
+
+  function bindNavigationTransitions() {
+    if (!window.location.pathname.includes('/apps/')) return;
+    document.addEventListener('click', (event) => {
+      const link = event.target.closest?.('a[href]');
+      if (!link) return;
+
+      const href = link.getAttribute('href');
+      if (href !== '../../' && href !== '../..' && href !== '/') return;
+      if (link.dataset.taurusNoTransition === '1') return;
+
+      event.preventDefault();
+      navigateWithTransition(link.href);
+    });
+  }
+
   function createLaunchOverlay(appName) {
     ensureLaunchWaveStyles();
     const appConfig = window.TAURUS_AUDIO_CONFIG?.apps?.[appName] || {};
@@ -459,6 +517,9 @@
     applyTheme,
     applyPlayerCount,
     awaitLaunchStart,
+    navigateWithTransition,
+    reloadWithTransition,
+    runScreenTransition,
   };
 
   window.TaurusAudio = {
@@ -481,6 +542,7 @@
     applyTheme();
     applyPlayerCount();
     bindAppMusicStart();
+    bindNavigationTransitions();
     initLaunchGate();
   });
 })();

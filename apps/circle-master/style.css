@@ -251,6 +251,11 @@ html, body {
   display: block;
 }
 
+.cm-body--pre-name-entry .draw-canvas,
+.cm-body--name-entry .draw-canvas {
+  opacity: 0;
+}
+
 .draw-canvas.canvas--frozen {
   cursor: default;
 }
@@ -272,6 +277,10 @@ html, body {
 .draw-hint.hint--hidden { opacity: 0; }
 
 .cm-body--name-entry .draw-hint {
+  opacity: 0;
+}
+
+.cm-body--pre-name-entry .draw-hint {
   opacity: 0;
 }
 
@@ -782,18 +791,4 @@ html, body {
   background: rgba(255, 255, 255, 0.16);
   color: var(--text);
   transform: translateX(-50%) scale(0.93);
-}
-
-.nav-fade {
-  position: fixed;
-  inset: 0;
-  z-index: 9999;
-  background: var(--bg);
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 650ms ease;
-}
-
-.nav-fade--visible {
-  opacity: 1;
 }

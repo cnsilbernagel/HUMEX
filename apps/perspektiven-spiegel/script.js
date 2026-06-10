@@ -84,7 +84,8 @@ document.addEventListener('DOMContentLoaded', () => {
   bindPassModal();
   $('playAgainBtn')?.addEventListener('pointerdown', (e) => {
     e.stopPropagation();
-    location.reload();
+    if (window.TaurusRuntime?.reloadWithTransition) window.TaurusRuntime.reloadWithTransition();
+    else location.reload();
   });
 });
 

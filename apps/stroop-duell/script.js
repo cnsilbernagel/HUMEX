@@ -190,7 +190,10 @@ function finishGame() {
 
 function init() {
   PLAYERS.forEach(buildZone);
-  $id('restartBtn')?.addEventListener('click', () => location.reload());
+  $id('restartBtn')?.addEventListener('click', () => {
+    if (window.TaurusRuntime?.reloadWithTransition) window.TaurusRuntime.reloadWithTransition();
+    else location.reload();
+  });
   startRound();
 }
 

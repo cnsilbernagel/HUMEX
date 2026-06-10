@@ -142,9 +142,13 @@ function bindButtons() {
 
   $id('nextBtn')?.addEventListener('click', nextStep);
   $id('restartBtn')?.addEventListener('click', () => {
-    currentLevel = 0;
-    $id('discussionOverlay').hidden = true;
-    renderLevelUI();
+    const restart = () => {
+      currentLevel = 0;
+      $id('discussionOverlay').hidden = true;
+      renderLevelUI();
+    };
+    if (window.TaurusRuntime?.runScreenTransition) window.TaurusRuntime.runScreenTransition(restart);
+    else restart();
   });
 }
 

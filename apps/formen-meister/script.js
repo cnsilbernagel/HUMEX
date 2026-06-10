@@ -101,7 +101,10 @@ document.addEventListener('DOMContentLoaded', () => {
   };
   Promise.resolve(window.TaurusRuntime?.awaitLaunchStart?.()).then(boot);
 
-  $id('playAgainBtn')?.addEventListener('click', () => location.reload());
+  $id('playAgainBtn')?.addEventListener('click', () => {
+    if (window.TaurusRuntime?.reloadWithTransition) window.TaurusRuntime.reloadWithTransition();
+    else location.reload();
+  });
   $id('readyNextBtn')?.addEventListener('click', () => {
     $id('readyOverlay').hidden = true;
     currentLevelIndex += 1;
