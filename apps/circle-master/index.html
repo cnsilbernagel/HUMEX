@@ -107,7 +107,7 @@
   </div><!-- .cm-layout -->
 
   <!-- ── Countdown Overlay ────────────────────────────────────────────── -->
-  <div class="overlay" id="countdownOverlay" aria-live="assertive">
+  <div class="overlay" id="countdownOverlay" hidden style="display: none;" aria-live="assertive">
     <div class="countdown-content">
       <div class="cd-title" id="cdTitle">Kreis-Meister</div>
       <p class="cd-subtitle" id="cdSubtitle">Zeichne in 90 Sekunden den perfekten Kreis!</p>
@@ -131,6 +131,18 @@
     <div class="results-card">
       <h2 class="results-title" id="resultsTitle">Auswertung 🏆</h2>
       <div class="results-grid" id="resultsGrid"></div>
+      <div class="results-info">
+        <p>
+          Hat dir das Spaß gemacht? Weiter so! Im 1. Semester User Experience und Information Design lernst du im Modul
+          „Technisches Darstellen“, wie man auf Papier einen möglichst perfekten Kreis zeichnet.
+        </p>
+        <button class="results-info__voice" id="resultsInfoVoiceBtn" type="button" aria-label="Infotext vorlesen">
+          <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+            <path d="M4 9v6h4l5 4V5L8 9H4Z" fill="currentColor"/>
+            <path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </div>
       <div class="results-actions">
         <button class="res-btn res-btn--primary" id="playAgainBtn" type="button">
           Spiel neu starten

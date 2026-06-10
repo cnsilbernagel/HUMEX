@@ -131,7 +131,6 @@ let settingsAdminOpen = false;
 let adminPinInput = '';
 let edgeLightEnabled = true;
 let detailVoiceEnabled = false;
-let hubMusicEnabled = false;
 let hubMusicTrackId = 'none';
 let hubMusicStarted = false;
 let hubMusicAudio = null;
@@ -167,8 +166,6 @@ const audioToggle    = document.getElementById('audioToggle');
 const audioToggleState = document.getElementById('audioToggleState');
 const edgeLightToggle = document.getElementById('edgeLightToggle');
 const edgeLightToggleState = document.getElementById('edgeLightToggleState');
-const hubMusicToggle = document.getElementById('hubMusicToggle');
-const hubMusicToggleState = document.getElementById('hubMusicToggleState');
 const hubMusicTrackRow = document.getElementById('hubMusicTrackRow');
 const hubMusicTrackLabel = document.getElementById('hubMusicTrackLabel');
 const hubMusicPrev = document.getElementById('hubMusicPrev');
@@ -732,7 +729,7 @@ function updateThemeBtn() {
 
 function syncHubBackgroundMusic() {
   const src = resolveHubMusicSrc();
-  if (!src || audioMuted || !hubMusicEnabled) {
+  if (!src || audioMuted) {
     if (hubMusicAudio) {
       hubMusicAudio.pause();
       hubMusicAudio = null;
@@ -828,8 +825,9 @@ function loadSettings() {
   const edgeStored = localStorage.getItem(EDGE_LIGHT_KEY);
   edgeLightEnabled = edgeStored === null ? true : edgeStored !== '0';
   detailVoiceEnabled = localStorage.getItem(DETAIL_VOICE_KEY) === '1';
-  hubMusicEnabled = localStorage.getItem(HUB_MUSIC_ENABLED_KEY) === '1';
-  hubMusicTrackId = localStorage.getItem(HUB_MUSIC_TRACK_KEY) || 'none';
+  const legacyHubMusicEnabled = localStorage.getItem(HUB_MUSIC_ENABLED_KEY);
+  const storedHubMusicTrack = localStorage.getItem(HUB_MUSIC_TRACK_KEY);
+  hubMusicTrackId = legacyHubMusicEnabled === '0' ? 'none' : (storedHubMusicTrack || 'none');
 
   gameMusicEnabled = window.TaurusRuntime?.isGameMusicEnabled?.() ?? (localStorage.getItem('taurus_game_music_enabled') !== '0');
   moderationVoiceEnabled = window.TaurusRuntime?.isModerationVoiceEnabled?.() ?? (localStorage.getItem('taurus_moderation_voice_enabled') !== '0');
@@ -844,7 +842,7 @@ function saveSettings() {
 
   localStorage.setItem(EDGE_LIGHT_KEY, edgeLightEnabled ? '1' : '0');
   localStorage.setItem(DETAIL_VOICE_KEY, detailVoiceEnabled ? '1' : '0');
-  localStorage.setItem(HUB_MUSIC_ENABLED_KEY, hubMusicEnabled ? '1' : '0');
+  localStorage.removeItem(HUB_MUSIC_ENABLED_KEY);
   localStorage.setItem(HUB_MUSIC_TRACK_KEY, hubMusicTrackId);
   if (window.TaurusRuntime?.setGameMusicEnabled) window.TaurusRuntime.setGameMusicEnabled(gameMusicEnabled);
   else localStorage.setItem('taurus_game_music_enabled', gameMusicEnabled ? '1' : '0');
@@ -868,12 +866,8 @@ function updateEdgeLightUI() {
 }
 
 function updateHubMusicUI() {
-  if (!hubMusicToggle || !hubMusicToggleState) return;
   const option = getSelectedHubMusicOption();
-  hubMusicToggle.setAttribute('aria-pressed', hubMusicEnabled ? 'true' : 'false');
-  hubMusicToggle.setAttribute('aria-label', hubMusicEnabled ? 'Homescreen-Musik deaktivieren' : 'Homescreen-Musik aktivieren');
-  hubMusicToggleState.textContent = hubMusicEnabled ? 'Ein' : 'Aus';
-  if (hubMusicTrackRow) hubMusicTrackRow.hidden = !hubMusicEnabled;
+  if (hubMusicTrackRow) hubMusicTrackRow.hidden = false;
   if (hubMusicTrackLabel) hubMusicTrackLabel.textContent = option.title;
 }
 
@@ -1079,22 +1073,7 @@ function bindSettings() {
     });
   }
 
-  if (hubMusicToggle) {
-    updateHubMusicUI();
-    hubMusicToggle.addEventListener('pointerdown', (e) => {
-      e.stopPropagation();
-      hubMusicEnabled = !hubMusicEnabled;
-      if (hubMusicEnabled && hubMusicTrackId === 'none') {
-        const firstTrack = getHubMusicOptions().find((option) => option.id !== 'none' && option.src);
-        if (firstTrack) hubMusicTrackId = firstTrack.id;
-      }
-      saveSettings();
-      playUiClick();
-      updateHubMusicUI();
-      hubMusicStarted = true;
-      syncHubBackgroundMusic();
-    });
-  }
+  updateHubMusicUI();
 
   if (hubMusicPrev) {
     hubMusicPrev.addEventListener('pointerdown', (e) => {

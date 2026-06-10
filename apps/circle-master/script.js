@@ -7,6 +7,10 @@ const MIN_RADIUS_CSS = 22;
 const MAX_CLOSURE_R = 2.2;
 const TIMER_WARNING_THRESHOLD = 10;
 const TIMER_WARNING_GAIN = 1.7;
+const NAME_MIN_POINTS = 4;
+const RESULT_INFO_MUSIC_DUCK_VOLUME = 0.2;
+const RESULT_INFO_MUSIC_DUCK_FADE_MS = 650;
+const RESULT_INFO_MUSIC_RESTORE_FADE_MS = 900;
 const CIRCLE_RADIAL_TOLERANCE = 0.16;
 const CIRCLE_MIN_ROUNDNESS = 0.84;
 const CIRCLE_ROUNDNESS_RANGE = 0.16;
@@ -29,7 +33,7 @@ const PLAYER_COUNT = (() => {
 })();
 
 const ALL_PLAYER_CONFIGS = [
-  { id: 1, rotated: PLAYER_COUNT === 2, accentColor: '#3b82f6' },
+  { id: 1, rotated: false, accentColor: '#3b82f6' },
   { id: 2, rotated: false, accentColor: '#8b5cf6' },
   { id: 3, rotated: true, accentColor: '#14b8a6' },
   { id: 4, rotated: true, accentColor: '#f59e0b' },
@@ -53,6 +57,7 @@ let gamePhase = 'countdown';
 let timerHandle = null;
 let timerWarningAudio = null;
 let timerWarningAudioContext = null;
+let resultInfoAudio = null;
 let timeLeft = GAME_DURATION;
 let lastTimerWarningSecond = null;
 
@@ -70,6 +75,10 @@ PLAYERS.forEach(({ id }) => {
     score: null,
     frozen: false,
     activePointer: null,
+    nameActivePointer: null,
+    namePoints: [],
+    nameReady: false,
+    nameImage: null,
     points: [],
     currentStroke: [],
   };
@@ -78,20 +87,21 @@ PLAYERS.forEach(({ id }) => {
 const $id = (id) => document.getElementById(id);
 
 document.addEventListener('DOMContentLoaded', () => {
+  hideCountdownOverlay();
   const boot = () => {
     requestAnimationFrame(() => {
       requestAnimationFrame(() => {
         initCanvases();
         setupPlayerButtons();
         applyLevelUI();
-        startCountdown();
+        startNameEntry();
       });
     });
   };
   Promise.resolve(window.TaurusRuntime?.awaitLaunchStart?.()).then(boot);
 
   $id('playAgainBtn')?.addEventListener('click', () => {
-    window.location.href = window.location.pathname;
+    restartGameKeepNames();
   });
   document.querySelectorAll('a[href="../../"]').forEach((link) => {
     link.addEventListener('click', (e) => {
@@ -105,6 +115,11 @@ document.addEventListener('DOMContentLoaded', () => {
     applyLevelUI();
     startCountdown();
   });
+  $id('resultsInfoVoiceBtn')?.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    playResultInfoVoice();
+  });
 });
 
 function getLevel() {
@@ -112,6 +127,12 @@ function getLevel() {
 }
 
 function initCanvases() {
+  document.body.classList.toggle('cm-body--2p', PLAYER_COUNT === 2);
+  [1, 2, 3, 4].forEach((id) => {
+    const zone = $id(`zone${id}`);
+    if (zone) zone.hidden = id > PLAYER_COUNT;
+  });
+
   PLAYERS.forEach((player) => {
     const canvas = $id(`canvas${player.id}`);
     if (!canvas) return;
@@ -125,6 +146,7 @@ function initCanvases() {
       if (!canvas) return;
       fitCanvas(canvas);
       redrawPlayerCanvas(id);
+      if (gamePhase === 'name-entry') redrawNameCanvas(id);
     });
   });
 }
@@ -145,6 +167,16 @@ function cssSize(canvas) {
   return { w: canvas.clientWidth, h: canvas.clientHeight };
 }
 
+function fitAnyCanvas(canvas) {
+  const rect = canvas.getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = Math.max(1, Math.round(rect.width * dpr));
+  canvas.height = Math.max(1, Math.round(rect.height * dpr));
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return ctx;
+}
+
 function setupDrawing(canvas, player) {
   canvas.addEventListener('pointerdown', (e) => onDown(e, canvas, player));
   canvas.addEventListener('pointermove', (e) => onMove(e, canvas, player));
@@ -153,6 +185,9 @@ function setupDrawing(canvas, player) {
 }
 
 function eventToCanvasPoint(e, canvas, rotated) {
+  if (Number.isFinite(e.offsetX) && Number.isFinite(e.offsetY) && e.target === canvas) {
+    return { x: e.offsetX, y: e.offsetY };
+  }
   const rect = canvas.getBoundingClientRect();
   let x = e.clientX - rect.left;
   let y = e.clientY - rect.top;
@@ -161,6 +196,239 @@ function eventToCanvasPoint(e, canvas, rotated) {
     y = rect.height - y;
   }
   return { x, y };
+}
+
+function eventToNamePoint(e, canvas, player) {
+  return eventToCanvasPoint(e, canvas, player.rotated);
+}
+
+function signaturePathFromPoints(points) {
+  const commands = [];
+  let open = false;
+  points.forEach((pt) => {
+    if (!pt) {
+      open = false;
+      return;
+    }
+    commands.push(`${open ? 'L' : 'M'}${pt.x.toFixed(1)} ${pt.y.toFixed(1)}`);
+    open = true;
+  });
+  return commands.join(' ');
+}
+
+function createSignatureSvg(playerId, width, height) {
+  const player = PLAYERS.find((p) => p.id === playerId);
+  const ps = playerState[playerId];
+  const points = compactPoints(ps.namePoints);
+  const path = signaturePathFromPoints(ps.namePoints);
+  if (!path) return null;
+  const color = player?.accentColor || '#ffffff';
+  const padding = 14;
+  const minX = Math.max(0, Math.min(...points.map((pt) => pt.x)) - padding);
+  const minY = Math.max(0, Math.min(...points.map((pt) => pt.y)) - padding);
+  const maxX = Math.min(width, Math.max(...points.map((pt) => pt.x)) + padding);
+  const maxY = Math.min(height, Math.max(...points.map((pt) => pt.y)) + padding);
+  const viewW = Math.max(1, maxX - minX);
+  const viewH = Math.max(1, maxY - minY);
+  return `
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="${minX.toFixed(1)} ${minY.toFixed(1)} ${viewW.toFixed(1)} ${viewH.toFixed(1)}">
+      <path d="${path}" fill="none" stroke="${color}" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+  `.trim();
+}
+
+function svgDataUrl(svg) {
+  return `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(svg)))}`;
+}
+
+function drawNameStroke(canvas, player, points) {
+  const ctx = canvas.getContext('2d');
+  if (points.length < 2) return;
+  const prev = points[points.length - 2];
+  const pt = points[points.length - 1];
+  if (!prev || !pt) return;
+  ctx.beginPath();
+  ctx.strokeStyle = player.accentColor;
+  ctx.lineWidth = 4;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.moveTo(prev.x, prev.y);
+  ctx.lineTo(pt.x, pt.y);
+  ctx.stroke();
+}
+
+function redrawNameCanvas(playerId) {
+  const canvas = $id(`nameCanvas${playerId}`);
+  if (!canvas) return;
+  fitAnyCanvas(canvas);
+  const ctx = canvas.getContext('2d');
+  const rect = canvas.getBoundingClientRect();
+  ctx.clearRect(0, 0, rect.width, rect.height);
+  const player = PLAYERS.find((p) => p.id === playerId);
+  const points = playerState[playerId].namePoints;
+  let prev = null;
+  points.forEach((pt) => {
+    if (!pt) {
+      prev = null;
+      return;
+    }
+    if (prev) drawNameStroke(canvas, player, [prev, pt]);
+    prev = pt;
+  });
+}
+
+function playerNameMarkup(playerId, className = 'zone__signature') {
+  const player = PLAYERS.find((p) => p.id === playerId);
+  const svg = playerState[playerId]?.nameImage;
+  if (!svg) return `<span style="color:${player?.accentColor || '#ffffff'}">Spieler ${playerId}</span>`;
+  return `<img class="${className}" src="${svgDataUrl(svg)}" alt="Name Spieler ${playerId}" draggable="false">`;
+}
+
+function resetPlayerTitle(playerId) {
+  const title = document.querySelector(`#zone${playerId} .zone__title`);
+  const player = PLAYERS.find((p) => p.id === playerId);
+  if (!title || !player) return;
+  title.innerHTML = `Spieler ${playerId}`;
+  title.style.color = player.accentColor;
+}
+
+function setPlayerSignatureTitle(playerId) {
+  const title = document.querySelector(`#zone${playerId} .zone__title`);
+  if (!title) return;
+  title.innerHTML = playerNameMarkup(playerId);
+}
+
+function makeNameOverlay(player) {
+  const wrap = $id(`wrap${player.id}`);
+  if (!wrap) return null;
+
+  const overlay = document.createElement('div');
+  overlay.className = 'name-entry';
+  overlay.id = `nameEntry${player.id}`;
+  overlay.innerHTML = `
+    <div class="name-entry__prompt">Name schreiben</div>
+    <div class="name-entry__pad">
+      <canvas class="name-entry__canvas" id="nameCanvas${player.id}"></canvas>
+    </div>
+    <div class="name-entry__actions">
+      <button class="name-entry__btn name-entry__btn--clear" id="nameClear${player.id}" type="button" aria-label="Name löschen">↺</button>
+      <button class="name-entry__btn name-entry__btn--confirm" id="nameConfirm${player.id}" type="button" aria-label="Name bestätigen">
+        <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">
+          <path d="M20 6 9 17l-5-5" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </button>
+    </div>
+    <div class="name-entry__ready">Bereit</div>
+  `;
+  wrap.appendChild(overlay);
+
+  const canvas = $id(`nameCanvas${player.id}`);
+  const confirmBtn = $id(`nameConfirm${player.id}`);
+  const clearBtn = $id(`nameClear${player.id}`);
+  if (!canvas) return overlay;
+
+  fitAnyCanvas(canvas);
+
+  canvas.addEventListener('pointerdown', (e) => {
+    const ps = playerState[player.id];
+    if (gamePhase !== 'name-entry' || ps.nameReady || ps.nameActivePointer !== null) return;
+    e.preventDefault();
+    canvas.setPointerCapture(e.pointerId);
+    ps.nameActivePointer = e.pointerId;
+    if (ps.namePoints.length > 0 && ps.namePoints[ps.namePoints.length - 1] !== null) ps.namePoints.push(null);
+    const pt = eventToNamePoint(e, canvas, player);
+    ps.namePoints.push(pt);
+  });
+
+  canvas.addEventListener('pointermove', (e) => {
+    const ps = playerState[player.id];
+    if (gamePhase !== 'name-entry' || ps.nameReady || ps.nameActivePointer !== e.pointerId) return;
+    e.preventDefault();
+    const pt = eventToNamePoint(e, canvas, player);
+    ps.namePoints.push(pt);
+    drawNameStroke(canvas, player, ps.namePoints);
+  });
+
+  const endNameStroke = (e) => {
+    const ps = playerState[player.id];
+    if (ps.nameActivePointer !== e.pointerId) return;
+    ps.nameActivePointer = null;
+  };
+  canvas.addEventListener('pointerup', endNameStroke);
+  canvas.addEventListener('pointercancel', endNameStroke);
+
+  clearBtn?.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const ps = playerState[player.id];
+    if (ps.nameReady) return;
+    ps.namePoints = [];
+    ps.nameImage = null;
+    redrawNameCanvas(player.id);
+  });
+
+  confirmBtn?.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    confirmPlayerName(player.id);
+  });
+
+  return overlay;
+}
+
+function startNameEntry() {
+  gamePhase = 'name-entry';
+  document.body.classList.add('cm-body--name-entry');
+  stopTimerWarningAudio();
+  hideCountdownOverlay();
+  const timerEl = $id('cmTimer');
+  const labelEl = $id('cmLabel');
+  if (timerEl) {
+    timerEl.textContent = '✎';
+    timerEl.classList.remove('cm-timer--urgent');
+  }
+  if (labelEl) labelEl.textContent = 'Namen';
+
+  PLAYERS.forEach((player) => {
+    const ps = playerState[player.id];
+    ps.nameActivePointer = null;
+    ps.namePoints = [];
+    ps.nameReady = false;
+    ps.nameImage = null;
+    resetPlayerTitle(player.id);
+    $id(`nameEntry${player.id}`)?.remove();
+    makeNameOverlay(player);
+  });
+}
+
+function confirmPlayerName(playerId) {
+  const ps = playerState[playerId];
+  if (!ps || ps.nameReady) return;
+  const points = compactPoints(ps.namePoints);
+  if (points.length < NAME_MIN_POINTS) {
+    $id(`nameEntry${playerId}`)?.classList.add('name-entry--needs-input');
+    setTimeout(() => $id(`nameEntry${playerId}`)?.classList.remove('name-entry--needs-input'), 280);
+    return;
+  }
+
+  const canvas = $id(`nameCanvas${playerId}`);
+  const rect = canvas?.getBoundingClientRect();
+  ps.nameReady = true;
+  ps.nameActivePointer = null;
+  ps.nameImage = createSignatureSvg(playerId, Math.round(rect?.width || 1), Math.round(rect?.height || 1));
+  setPlayerSignatureTitle(playerId);
+  $id(`nameEntry${playerId}`)?.classList.add('name-entry--ready');
+
+  if (PLAYERS.every((player) => playerState[player.id].nameReady)) {
+    setTimeout(finishNameEntry, 650);
+  }
+}
+
+function finishNameEntry() {
+  if (gamePhase !== 'name-entry') return;
+  document.body.classList.remove('cm-body--name-entry');
+  PLAYERS.forEach(({ id }) => $id(`nameEntry${id}`)?.remove());
+  startCountdown();
 }
 
 function onDown(e, canvas, player) {
@@ -199,25 +467,8 @@ function onMove(e, canvas, player) {
 
   e.preventDefault();
 
-  const pt = eventToCanvasPoint(e, canvas, player.rotated);
-  const prev = ps.currentStroke[ps.currentStroke.length - 1];
-  ps.currentStroke.push(pt);
-  ps.points.push(pt);
-
-  const ctx = canvas.getContext('2d');
-  ctx.beginPath();
-  ctx.strokeStyle = player.accentColor;
-  ctx.lineWidth = 3;
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-  if (prev) {
-    ctx.moveTo(prev.x, prev.y);
-    ctx.lineTo(pt.x, pt.y);
-  } else {
-    ctx.moveTo(pt.x, pt.y);
-    ctx.lineTo(pt.x + 0.1, pt.y + 0.1);
-  }
-  ctx.stroke();
+  const events = typeof e.getCoalescedEvents === 'function' ? e.getCoalescedEvents() : [e];
+  events.forEach((moveEvent) => addDrawingPoint(moveEvent, canvas, player));
 }
 
 function onUp(e, canvas, player) {
@@ -240,8 +491,7 @@ function onUp(e, canvas, player) {
 
   ps.score = score;
   updateScoreDisplay(player.id, score);
-
-  renderShapeResult(canvas, ps.points, score, level);
+  drawReferenceShape(canvas, points, level);
 
   const freezeBtn = $id(`freeze${player.id}`);
   if (freezeBtn && !ps.frozen) freezeBtn.disabled = false;
@@ -291,6 +541,71 @@ function redrawPath(canvas, pointsWithBreaks, color, lineWidth) {
   });
 
   ctx.stroke();
+}
+
+function addDrawingPoint(e, canvas, player) {
+  const ps = playerState[player.id];
+  const pt = eventToCanvasPoint(e, canvas, player.rotated);
+  const prev = ps.currentStroke[ps.currentStroke.length - 1];
+  ps.currentStroke.push(pt);
+  ps.points.push(pt);
+
+  const ctx = canvas.getContext('2d');
+  ctx.beginPath();
+  ctx.strokeStyle = player.accentColor;
+  ctx.lineWidth = 3;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  if (prev) {
+    const beforePrev = ps.currentStroke[ps.currentStroke.length - 3];
+    if (beforePrev) {
+      const midA = midpoint(beforePrev, prev);
+      const midB = midpoint(prev, pt);
+      ctx.moveTo(midA.x, midA.y);
+      ctx.quadraticCurveTo(prev.x, prev.y, midB.x, midB.y);
+    } else {
+      ctx.moveTo(prev.x, prev.y);
+      ctx.lineTo(pt.x, pt.y);
+    }
+  } else {
+    ctx.moveTo(pt.x, pt.y);
+    ctx.lineTo(pt.x + 0.1, pt.y + 0.1);
+  }
+  ctx.stroke();
+}
+
+function midpoint(a, b) {
+  return {
+    x: (a.x + b.x) / 2,
+    y: (a.y + b.y) / 2,
+  };
+}
+
+function drawReferenceShape(canvas, points, level) {
+  const metrics = analyzeShapeMetrics(points);
+  if (!metrics) return;
+  const ctx = canvas.getContext('2d');
+  ctx.save();
+  ctx.beginPath();
+  if (level.shape === 'circle') {
+    ctx.arc(metrics.cx, metrics.cy, metrics.avgR, 0, Math.PI * 2);
+  } else {
+    const sides = level.sides;
+    const orientation = estimatePolygonOrientation(points, sides);
+    const radius = metrics.maxR * 0.95;
+    for (let i = 0; i <= sides; i++) {
+      const angle = orientation + (i * 2 * Math.PI) / sides;
+      const x = metrics.cx + Math.cos(angle) * radius;
+      const y = metrics.cy + Math.sin(angle) * radius;
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+  }
+  ctx.strokeStyle = 'rgba(255,255,255,0.28)';
+  ctx.lineWidth = 1.5;
+  ctx.setLineDash([7, 7]);
+  ctx.stroke();
+  ctx.restore();
 }
 
 function renderShapeResult(canvas, pointsWithBreaks, score, level) {
@@ -391,6 +706,7 @@ function analyzeShapeMetrics(points) {
     roundnessScore,
     coverageScore,
     aspectScore: bw > 0 && bh > 0 ? Math.min(bw, bh) / Math.max(bw, bh) : 0,
+    simplifiedVertices: countSimplifiedVertices(points, avgR),
   };
 }
 
@@ -398,26 +714,73 @@ function analyzeCircle(points) {
   const m = analyzeShapeMetrics(points);
   if (!m) return null;
 
-  const radialScore = clamp(1 - (m.stdR / m.avgR) / CIRCLE_RADIAL_TOLERANCE, 0, 1);
-  const roundnessScore = clamp(
-    (m.roundnessScore - CIRCLE_MIN_ROUNDNESS) / CIRCLE_ROUNDNESS_RANGE,
-    0,
-    1
-  );
+  const radialDeviation = m.stdR / m.avgR;
+  const radialScore = clamp(1 - radialDeviation / 0.28, 0, 1);
+  const roundnessScore = clamp((m.roundnessScore - 0.55) / 0.38, 0, 1);
+  const aspectScore = clamp((m.aspectScore - 0.62) / 0.38, 0, 1);
   const closureScore = Math.max(0, 1 - m.closureGap / (m.avgR * 1.4));
-  if (m.coverageScore < 0.25) return null;
+  if (m.coverageScore < 0.35) return null;
 
   const raw =
-    roundnessScore * 0.60 +
-    radialScore * 0.30 +
-    closureScore * 0.06 +
-    m.coverageScore * 0.04;
+    radialScore * 0.52 +
+    aspectScore * 0.18 +
+    closureScore * 0.14 +
+    m.coverageScore * 0.10 +
+    roundnessScore * 0.06;
 
   const uncapped = Math.round(Math.max(0, Math.min(1, raw)) * 100);
-  if (m.roundnessScore < 0.70) return Math.min(uncapped, 20);
-  if (m.roundnessScore < 0.82) return Math.min(uncapped, 35);
+  if (m.simplifiedVertices <= 4) return Math.min(uncapped, 6);
+  if (m.simplifiedVertices <= 6) return Math.min(uncapped, 24);
+  if (radialDeviation > 0.26) return Math.min(uncapped, 8);
+  if (radialDeviation > 0.21) return Math.min(uncapped, 18);
+  if (m.aspectScore < 0.58) return Math.min(uncapped, 16);
 
   return uncapped;
+}
+
+function countSimplifiedVertices(points, avgR) {
+  if (points.length < 3 || avgR <= 0) return points.length;
+  const closed = [...points];
+  const first = closed[0];
+  const last = closed[closed.length - 1];
+  if (Math.hypot(first.x - last.x, first.y - last.y) > avgR * 0.18) closed.push(first);
+  const simplified = simplifyPolyline(closed, avgR * 0.12);
+  const count = simplified.length > 1
+    && Math.hypot(simplified[0].x - simplified[simplified.length - 1].x, simplified[0].y - simplified[simplified.length - 1].y) < avgR * 0.18
+    ? simplified.length - 1
+    : simplified.length;
+  return count;
+}
+
+function simplifyPolyline(points, tolerance) {
+  if (points.length <= 2) return points;
+  let maxDistance = 0;
+  let splitIndex = 0;
+  const start = points[0];
+  const end = points[points.length - 1];
+
+  for (let i = 1; i < points.length - 1; i++) {
+    const distance = perpendicularDistance(points[i], start, end);
+    if (distance > maxDistance) {
+      maxDistance = distance;
+      splitIndex = i;
+    }
+  }
+
+  if (maxDistance <= tolerance) return [start, end];
+  const left = simplifyPolyline(points.slice(0, splitIndex + 1), tolerance);
+  const right = simplifyPolyline(points.slice(splitIndex), tolerance);
+  return left.slice(0, -1).concat(right);
+}
+
+function perpendicularDistance(point, start, end) {
+  const dx = end.x - start.x;
+  const dy = end.y - start.y;
+  if (dx === 0 && dy === 0) return Math.hypot(point.x - start.x, point.y - start.y);
+  const t = clamp(((point.x - start.x) * dx + (point.y - start.y) * dy) / (dx * dx + dy * dy), 0, 1);
+  const x = start.x + t * dx;
+  const y = start.y + t * dy;
+  return Math.hypot(point.x - x, point.y - y);
 }
 
 function navigateWithFade(targetHref) {
@@ -633,8 +996,37 @@ function applyLevelUI() {
   });
 }
 
+function resetLevelResults() {
+  LEVELS.forEach((level) => {
+    PLAYERS.forEach(({ id }) => {
+      levelResults[level.key][id] = null;
+    });
+  });
+}
+
+function restartGameKeepNames() {
+  if (timerHandle) {
+    clearInterval(timerHandle);
+    timerHandle = null;
+  }
+  stopTimerWarningAudio();
+  stopResultInfoVoice(false);
+  document.body.classList.remove('cm-body--name-entry');
+  $id('resultsOverlay').hidden = true;
+  $id('readyOverlay').hidden = true;
+  PLAYERS.forEach(({ id }) => {
+    $id(`nameEntry${id}`)?.remove();
+    setPlayerSignatureTitle(id);
+  });
+  currentLevelIndex = 0;
+  resetLevelResults();
+  applyLevelUI();
+  startCountdown();
+}
+
 function startCountdown() {
   gamePhase = 'countdown';
+  document.body.classList.remove('cm-body--name-entry');
   stopTimerWarningAudio();
   window.TaurusAudio?.playKey?.('global', 'countdown');
   const level = getLevel();
@@ -647,6 +1039,7 @@ function startCountdown() {
   if (subtitle) subtitle.textContent = level.subtitle;
 
   let count = COUNTDOWN_FROM;
+  overlay.style.display = '';
   overlay.hidden = false;
   overlay.classList.remove('overlay--hidden');
 
@@ -670,7 +1063,7 @@ function startCountdown() {
       setTimeout(() => {
         overlay.classList.add('overlay--hidden');
         setTimeout(() => {
-          overlay.hidden = true;
+          hideCountdownOverlay();
           startLevel();
         }, 420);
       }, 750);
@@ -681,6 +1074,14 @@ function startCountdown() {
   };
 
   setTimeout(tick, 1000);
+}
+
+function hideCountdownOverlay() {
+  const overlay = $id('countdownOverlay');
+  if (!overlay) return;
+  overlay.hidden = true;
+  overlay.style.display = 'none';
+  overlay.classList.remove('overlay--hidden');
 }
 
 function startLevel() {
@@ -755,6 +1156,35 @@ function stopTimerWarningAudio() {
   if (context && context.state !== 'closed') context.close().catch(() => {});
 }
 
+async function playResultInfoVoice() {
+  if (window.TaurusAudio?.isMuted?.()) return;
+  const src = window.TaurusAudio?.resolveAudioFile?.('circle-master', 'result_info_voice');
+  if (!src) return;
+  stopResultInfoVoice(false);
+  resultInfoAudio = new Audio(src);
+  resultInfoAudio.volume = 1;
+  resultInfoAudio.addEventListener('ended', () => stopResultInfoVoice(true), { once: true });
+
+  try {
+    await window.TaurusAudio?.fadeAppMusicTo?.(RESULT_INFO_MUSIC_DUCK_VOLUME, RESULT_INFO_MUSIC_DUCK_FADE_MS);
+    await resultInfoAudio.play();
+  } catch (_) {
+    stopResultInfoVoice(true);
+  }
+}
+
+function stopResultInfoVoice(restoreMusic = true) {
+  if (!resultInfoAudio) {
+    if (restoreMusic) window.TaurusAudio?.fadeAppMusicTo?.(1, RESULT_INFO_MUSIC_RESTORE_FADE_MS);
+    return;
+  }
+  const audio = resultInfoAudio;
+  resultInfoAudio = null;
+  audio.pause();
+  audio.currentTime = 0;
+  if (restoreMusic) window.TaurusAudio?.fadeAppMusicTo?.(1, RESULT_INFO_MUSIC_RESTORE_FADE_MS);
+}
+
 function resultBadgeMarkup(isWinner) {
   return isWinner ? '<div class="result-badge">Gewinner!</div>' : '<div class="result-badge-spacer" aria-hidden="true"></div>';
 }
@@ -809,7 +1239,7 @@ function showReadyOverlay() {
   grid.innerHTML = PLAYERS.map(({ id }) => {
     const score = playerState[id].score;
     const text = score === null ? '–' : `${score}%`;
-    return `<div class="ready-item">Spieler ${id}: ${text}</div>`;
+    return `<div class="ready-item">${playerNameMarkup(id, 'ready-signature')}: ${text}</div>`;
   }).join('');
 
   overlay.hidden = false;
@@ -817,6 +1247,7 @@ function showReadyOverlay() {
 
 function showResults() {
   gamePhase = 'finished';
+  stopResultInfoVoice(false);
   const overlay = $id('resultsOverlay');
   const grid = $id('resultsGrid');
   if (!overlay || !grid) return;
@@ -842,7 +1273,7 @@ function showResults() {
     return `
       <div class="result-item ${isWinner ? 'result-item--winner' : ''}">
         <div class="result-rank">${medals[idx]}</div>
-        <div class="result-name" style="color:${p.color}">Spieler ${p.id}</div>
+        <div class="result-name" style="color:${p.color}">${playerNameMarkup(p.id, 'result-signature')}</div>
         ${resultBadgeMarkup(isWinner)}
         <div class="result-score" style="color:${p.color}">${scoreText}</div>
       </div>`;
