@@ -17,11 +17,8 @@ window.TAURUS_APP_INFO_CONFIG = {
       ],
     },
     'magazin-reader': {
-      desc: 'Stöbert im Magazin-Archiv. Jeder Leser kann unabhängig blättern und Ausgaben entdecken.',
-      tips: [
-        'Nutzt beide Hände zum Blättern, wenn ihr schneller durch eine Ausgabe wollt.',
-        'Vergleicht spannende Seiten direkt mit den anderen Leserbereichen.',
-      ],
+      desc: 'Entdecke und blättere durch alle Ausgaben des Get it Magazins. Ein Projekt von Studierenden im 6. Semester des Studiengangs User Experience und Information Design.',
+      tips: [],
     },
     'circle-master': {
       desc: 'Zeichnet in 90 Sekunden den saubersten Kreis. Am Ende zählt die Genauigkeit.',

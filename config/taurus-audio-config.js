@@ -12,11 +12,15 @@ window.TAURUS_AUDIO_CONFIG = {
       background_music_track_2: 'homescreen-2.mp3',
       background_music_track_3: 'homescreen-3.mp3',
       background_music_track_4: 'homescreen-4.mp3',
+      background_music_track_5: 'homescreen-5.mp3',
+      background_music_track_6: 'homescreen-6.mp3',
       background_music_tracks: [
         { id: 'track-1', title: 'Atmosphere', file: 'background_music_track_3' },
-        { id: 'track-2', title: 'Neon Drift', file: 'background_music_track_2' },
-        { id: 'track-3', title: 'Eurodance', file: 'background_music_track_4' },
-        { id: 'track-4', title: 'Claw Machine', file: 'background_music_track_1' }
+        { id: 'track-2', title: 'Fopihe', file: 'background_music_track_6' },
+        { id: 'track-3', title: 'Aberrant', file: 'background_music_track_5' },
+        { id: 'track-4', title: 'Neon Drift', file: 'background_music_track_2' },
+        /*{ id: 'track-3', title: 'Eurodance', file: 'background_music_track_4' },
+        { id: 'track-4', title: 'Claw Machine', file: 'background_music_track_1' }*/
       ],
       start_button: 'start-game.mp3',
       ui_click: 'click.mp3',
@@ -59,11 +63,11 @@ window.TAURUS_AUDIO_CONFIG = {
     },
     'magazin-reader': {
       detail_voice: null,
-      intro_voice: 'magazin-moderation.mp3',
+      intro_voice: 'magazin-moderation-1.mp3',
       background_music: 'magazin-background.mp3',
       intro_icon: '📖',
       intro_eyebrow: 'Magazine',
-      intro_text: 'Willkommen im Magazin-Archiv! Wählt eine Ausgabe aus und blättert gemeinsam durch die Magazine. Jeder Leser hat seinen eigenen Bereich und kann unabhängig stöbern, zoomen und spannende Seiten entdecken.',
+      intro_text: 'Wie entsteht ein echtes Magazin? Willkommen im Get it Magazin-Archiv. Entdeckt Ausgaben vergangener Semester und erfahrt, wie Studierende des Studiengangs User Experience und Information Design im Modul Creative Writing im 6. Semester eigene Magazine entwickeln.',
     },
     'klangformen': {
       detail_voice: null,
