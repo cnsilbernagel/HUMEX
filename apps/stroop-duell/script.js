@@ -236,7 +236,7 @@ function makeNameOverlay(player) {
     <div class="name-entry__actions">
       <button class="name-entry__btn name-entry__btn--clear" id="nameClear${player.id}" type="button" aria-label="Name löschen">↺</button>
       <button class="name-entry__btn name-entry__btn--confirm" id="nameConfirm${player.id}" type="button" aria-label="Name bestätigen">
-        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
           <path d="M20 6 9 17l-5-5" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
         </svg>
       </button>
@@ -307,6 +307,7 @@ function confirmPlayerName(playerId) {
 
 function startGame() {
   document.body.classList.remove('sd-body--name-entry');
+  document.body.classList.remove('sd-body--results');
   PLAYERS.forEach(({ id }) => $id(`nameEntry${id}`)?.remove());
   resetGameRoundState();
   $id('sdTitle').textContent = 'Farben-Duell';
@@ -514,6 +515,7 @@ function finishGame() {
     </div>
   `).join('');
 
+  document.body.classList.add('sd-body--results');
   $id('resultOverlay').hidden = false;
 }
 
@@ -524,6 +526,7 @@ function resultBadgeMarkup(isWinner) {
 function restartGameKeepNames() {
   stopTickLoop();
   stopResultInfoVoice(false);
+  document.body.classList.remove('sd-body--results');
   $id('resultOverlay').hidden = true;
   const run = () => startGame();
   if (window.TaurusRuntime?.runScreenTransition) window.TaurusRuntime.runScreenTransition(run);

@@ -306,7 +306,7 @@ function makeNameOverlay(player) {
     <div class="name-entry__actions">
       <button class="name-entry__btn name-entry__btn--clear" id="nameClear${player.id}" type="button" aria-label="Name löschen">↺</button>
       <button class="name-entry__btn name-entry__btn--confirm" id="nameConfirm${player.id}" type="button" aria-label="Name bestätigen">
-        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
           <path d="M20 6 9 17l-5-5" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
         </svg>
       </button>
@@ -420,7 +420,7 @@ function confirmPlayerName(playerId) {
 
 function finishNameEntry() {
   if (gamePhase !== 'name-entry') return;
-  document.body.classList.remove('cm-body--name-entry');
+  document.body.classList.remove('cm-body--name-entry', 'cm-body--results');
   document.body.classList.add('cm-body--pre-name-entry');
   PLAYERS.forEach(({ id }) => $id(`nameEntry${id}`)?.remove());
   startCountdown();
@@ -1286,7 +1286,7 @@ function restartGameKeepNames() {
   }
   stopTimerWarningAudio();
   stopResultInfoVoice(false);
-  document.body.classList.remove('cm-body--name-entry');
+  document.body.classList.remove('cm-body--name-entry', 'cm-body--results');
   $id('resultsOverlay').hidden = true;
   $id('readyOverlay').hidden = true;
   PLAYERS.forEach(({ id }) => {
@@ -1301,7 +1301,7 @@ function restartGameKeepNames() {
 
 function startCountdown() {
   gamePhase = 'countdown';
-  document.body.classList.remove('cm-body--name-entry');
+  document.body.classList.remove('cm-body--name-entry', 'cm-body--results');
   document.body.classList.add('cm-body--pre-name-entry');
   stopTimerWarningAudio();
   window.TaurusAudio?.playKey?.('global', 'countdown');
@@ -1558,5 +1558,6 @@ function showResults() {
       </div>`;
   }).join('');
 
+  document.body.classList.add('cm-body--results');
   overlay.hidden = false;
 }

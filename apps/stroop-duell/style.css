@@ -391,6 +391,10 @@ html, body {
   -webkit-tap-highlight-color: transparent;
 }
 
+.sd-body--results .back-btn {
+  display: none;
+}
+
 .back-btn:active {
   background: rgba(255,255,255,0.16);
   color: var(--text);
@@ -461,8 +465,8 @@ html, body {
 }
 
 .name-entry__btn {
-  width: clamp(36px, 4.2vw, 48px);
-  height: clamp(36px, 4.2vw, 48px);
+  width: clamp(32px, 3.8vw, 44px);
+  height: clamp(32px, 3.8vw, 44px);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -471,7 +475,7 @@ html, body {
   background: rgba(255,255,255,0.08);
   color: #fff;
   font: inherit;
-  font-size: 1.1rem;
+  font-size: 1rem;
   font-weight: 900;
   cursor: pointer;
   touch-action: manipulation;
