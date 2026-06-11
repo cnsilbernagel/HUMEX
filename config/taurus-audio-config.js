@@ -31,7 +31,7 @@ window.TAURUS_AUDIO_CONFIG = {
       detail_voice: 'circle-master-voice.wav',
       intro_voice: 'circle-master-moderation.mp3',
       background_music: 'circle-master-background.mp3',
-      result_info_voice: 'circle-master-result-info.mp3',
+      result_info_voice: 'circle-master-result-info-1.mp3',
       intro_icon: '⭕',
       intro_eyebrow: 'Kreis-Meister',
       intro_text: 'Willkommen zu Kreis-Meister! Ihr habt 90 Sekunden Zeit, um den perfekten Kreis zu zeichnen. Klingt leicht? Dann zeigt mal, was ihr draufhabt. Am Ende entscheidet die Genauigkeit – also ruhig bleiben, sauber ziehen und los geht’s!',

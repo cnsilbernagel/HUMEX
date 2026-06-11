@@ -253,6 +253,97 @@
     return overlay;
   }
 
+  function createHomeConfirmOverlay(targetHref) {
+    return new Promise((resolve) => {
+      const overlay = document.createElement('div');
+      overlay.className = 'taurus-home-confirm';
+      overlay.style.cssText = `
+        position: fixed; inset: 0; z-index: 10001; display: grid; place-items: center;
+        padding: clamp(20px, 4vw, 56px); background: rgba(4, 4, 12, 0.72);
+        backdrop-filter: blur(10px); opacity: 0; transition: opacity 180ms ease;
+      `;
+
+      const card = document.createElement('div');
+      card.style.cssText = `
+        width: min(88vw, 520px); border-radius: 24px; padding: clamp(22px, 3.4vw, 34px);
+        background: linear-gradient(180deg, rgba(26,26,58,0.96), rgba(14,14,34,0.96));
+        border: 1px solid rgba(255,255,255,0.16); box-shadow: 0 24px 90px rgba(0,0,0,0.42);
+        color: #eeeeff; display: flex; flex-direction: column; gap: 18px; text-align: center;
+      `;
+
+      const icon = document.createElement('div');
+      icon.innerHTML = `
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" width="28" height="28" aria-hidden="true">
+          <path d="M10.707 2.293a1 1 0 00-1.414 0l-7 7a1 1 0 001.414 1.414L4 10.414V17a1 1 0 001 1h2a1 1 0 001-1v-2a1 1 0 011-1h2a1 1 0 011 1v2a1 1 0 001 1h2a1 1 0 001-1v-6.586l.293.293a1 1 0 001.414-1.414l-7-7z"/>
+        </svg>
+      `;
+      icon.style.cssText = `
+        width: 58px; height: 58px; border-radius: 50%; margin: 0 auto 2px;
+        display: grid; place-items: center; color: #c7d2fe;
+        background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.14);
+      `;
+
+      const title = document.createElement('h2');
+      title.textContent = 'Zurück zum Homescreen?';
+      title.style.cssText = 'margin: 0; font-size: clamp(1.35rem, 3vw, 2rem); line-height: 1.1; font-weight: 900;';
+
+      const text = document.createElement('p');
+      text.textContent = 'Der aktuelle Stand dieser Anwendung wird verlassen.';
+      text.style.cssText = 'margin: 0; color: rgba(238,238,255,0.72); font-size: clamp(0.88rem, 1.5vw, 1rem); line-height: 1.35;';
+
+      const actions = document.createElement('div');
+      actions.style.cssText = 'display: flex; gap: 12px; margin-top: 4px;';
+
+      const cancel = document.createElement('button');
+      cancel.type = 'button';
+      cancel.textContent = 'Abbrechen';
+      cancel.style.cssText = `
+        flex: 1; min-height: 52px; border-radius: 14px; border: 1px solid rgba(255,255,255,0.16);
+        background: rgba(255,255,255,0.08); color: #eeeeff; font: inherit; font-weight: 800;
+        cursor: pointer; touch-action: manipulation;
+      `;
+
+      const confirm = document.createElement('button');
+      confirm.type = 'button';
+      confirm.textContent = 'Zum Homescreen';
+      confirm.style.cssText = `
+        flex: 1; min-height: 52px; border-radius: 14px; border: none;
+        background: linear-gradient(135deg,#3b82f6,#8b5cf6); color: #fff;
+        font: inherit; font-weight: 900; cursor: pointer; touch-action: manipulation;
+      `;
+
+      const close = (confirmed) => {
+        overlay.style.opacity = '0';
+        setTimeout(() => {
+          overlay.remove();
+          resolve(confirmed ? targetHref : null);
+        }, 180);
+      };
+
+      cancel.addEventListener('pointerdown', (event) => {
+        event.preventDefault();
+        close(false);
+      });
+      confirm.addEventListener('pointerdown', (event) => {
+        event.preventDefault();
+        close(true);
+      });
+      overlay.addEventListener('pointerdown', (event) => {
+        if (event.target === overlay) close(false);
+      });
+
+      actions.appendChild(cancel);
+      actions.appendChild(confirm);
+      card.appendChild(icon);
+      card.appendChild(title);
+      card.appendChild(text);
+      card.appendChild(actions);
+      overlay.appendChild(card);
+      document.body.appendChild(overlay);
+      requestAnimationFrame(() => { overlay.style.opacity = '1'; });
+    });
+  }
+
   function runScreenTransition(callback, opts = {}) {
     const overlay = createNavigationFadeOverlay();
     if (opts.fadeAppMusic !== false) fadeAppMusicTo(0, NAV_TRANSITION_DURATION_MS);
@@ -265,7 +356,12 @@
     }, NAV_TRANSITION_DURATION_MS);
   }
 
-  function navigateWithTransition(targetHref, opts = {}) {
+  async function navigateWithTransition(targetHref, opts = {}) {
+    if (opts.confirmHome) {
+      const confirmedTarget = await createHomeConfirmOverlay(targetHref);
+      if (!confirmedTarget) return;
+      targetHref = confirmedTarget;
+    }
     createNavigationFadeOverlay();
     if (opts.fadeAppMusic !== false) fadeAppMusicTo(0, NAV_TRANSITION_DURATION_MS);
     setTimeout(() => {
@@ -292,7 +388,7 @@
       if (link.dataset.taurusNoTransition === '1') return;
 
       event.preventDefault();
-      navigateWithTransition(link.href);
+      navigateWithTransition(link.href, { confirmHome: link.dataset.taurusConfirmHome === '1' });
     });
   }
 
