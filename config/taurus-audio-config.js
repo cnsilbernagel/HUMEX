@@ -38,9 +38,9 @@ window.TAURUS_AUDIO_CONFIG = {
     },
     'line-master': {
       detail_voice: null,
-      intro_voice: null,
+      intro_voice: 'line-master-moderation.mp3',
       background_music: 'circle-master-background.mp3',
-      result_info_voice: null,
+      result_info_voice: 'line-master-result-info.mp3',
       intro_icon: '━',
       intro_eyebrow: 'Linien-Meister',
       intro_text: 'Willkommen zu Linien-Meister! Ihr habt 90 Sekunden Zeit, um eine möglichst gerade Linie zu zeichnen. Ruhig ansetzen, sauber durchziehen und am Ende zählt, wer am wenigsten wackelt.',
