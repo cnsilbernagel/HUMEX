@@ -1227,6 +1227,8 @@ function startLevel() {
   document.body.classList.remove('cm-body--pre-name-entry');
   timeLeft = GAME_DURATION;
   lastTimerWarningSecond = null;
+  const labelEl = $id('cmLabel');
+  if (labelEl) labelEl.textContent = 'Sekunden';
   window.TaurusAudio?.startAppBackgroundMusic?.('circle-master', { volume: 0, fadeTo: 1, fadeMs: 900 });
   renderTimer();
 

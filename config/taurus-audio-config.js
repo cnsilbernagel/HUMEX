@@ -36,6 +36,15 @@ window.TAURUS_AUDIO_CONFIG = {
       intro_eyebrow: 'Kreis-Meister',
       intro_text: 'Willkommen zu Kreis-Meister! Ihr habt 90 Sekunden Zeit, um den perfekten Kreis zu zeichnen. Klingt leicht? Dann zeigt mal, was ihr draufhabt. Am Ende entscheidet die Genauigkeit – also ruhig bleiben, sauber ziehen und los geht’s!',
     },
+    'line-master': {
+      detail_voice: null,
+      intro_voice: null,
+      background_music: 'circle-master-background.mp3',
+      result_info_voice: null,
+      intro_icon: '━',
+      intro_eyebrow: 'Linien-Meister',
+      intro_text: 'Willkommen zu Linien-Meister! Ihr habt 90 Sekunden Zeit, um eine möglichst gerade Linie zu zeichnen. Ruhig ansetzen, sauber durchziehen und am Ende zählt, wer am wenigsten wackelt.',
+    },
     'formen-meister': {
       detail_voice: null,
       intro_voice: null,
@@ -78,6 +87,11 @@ window.TAURUS_AUDIO_CONFIG = {
       detail_voice: null,
       intro_voice: null,
       background_music: null,
+      tick_loop: 'timer.mp3',
+      result_info_voice: null,
+      intro_icon: '🎨',
+      intro_eyebrow: 'Farben-Duell',
+      intro_text: 'Willkommen zu Farben-Duell! Schreibt zuerst eure Namen, dann entscheidet jeder für sich so schnell wie möglich, ob Farbwort und Schriftfarbe zusammenpassen.',
     },
   },
 };

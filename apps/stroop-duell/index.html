@@ -15,24 +15,41 @@
     <section class="zone zone--1" id="zone1"></section>
 
     <div class="sd-center">
-      <h1 class="sd-title">Farben-Duell</h1>
+      <h1 class="sd-title" id="sdTitle">Farben-Duell</h1>
       <p class="sd-round" id="roundInfo">Runde 1 / 20</p>
       <p class="sd-timer" id="roundTimer">5.0s</p>
     </div>
   </div>
 
-  <div class="overlay" id="resultOverlay" hidden>
-    <div class="overlay-card">
-      <h2>Auswertung</h2>
-      <div id="resultGrid"></div>
-      <div class="overlay-actions">
-        <button id="restartBtn" class="overlay-btn" type="button">Spiel neu starten</button>
-        <a href="../../" class="overlay-btn overlay-btn--ghost">Zurück zum Menü</a>
+  <div class="overlay overlay--results" id="resultOverlay" hidden>
+    <div class="results-card">
+      <h2 class="results-title">Auswertung 🏆</h2>
+      <div class="results-grid" id="resultGrid"></div>
+      <div class="results-info">
+        <p>
+          Im Farben-Duell erlebst du den Stroop-Effekt: Unser Gehirn liest Wörter oft schneller, als es Farben benennt.
+          Genau solche Wahrnehmungs- und Reaktionsmuster sind wichtig, wenn Interfaces schnell verständlich sein sollen.
+        </p>
+        <button class="results-info__voice" id="resultsInfoVoiceBtn" type="button" aria-label="Infotext vorlesen">
+          <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+            <path d="M4 9v6h4l5 4V5L8 9H4Z" fill="currentColor"/>
+            <path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </div>
+      <div class="results-actions">
+        <button id="restartBtn" class="res-btn res-btn--primary" type="button">Spiel neu starten</button>
+        <a href="../../" class="res-btn res-btn--secondary">Zurück zum Menü</a>
       </div>
     </div>
   </div>
 
-  <a href="../../" class="back-btn" aria-label="Zurück zum Startbildschirm">⌂</a>
+  <a href="../../" class="back-btn" aria-label="Zurück zum Startbildschirm">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor"
+         width="20" height="20" aria-hidden="true">
+      <path d="M10.707 2.293a1 1 0 00-1.414 0l-7 7a1 1 0 001.414 1.414L4 10.414V17a1 1 0 001 1h2a1 1 0 001-1v-2a1 1 0 011-1h2a1 1 0 011 1v2a1 1 0 001 1h2a1 1 0 001-1v-6.586l.293.293a1 1 0 001.414-1.414l-7-7z"/>
+    </svg>
+  </a>
 
   <script src="../../config/taurus-audio-config.js"></script>
   <script src="../../shared/taurus-runtime.js"></script>

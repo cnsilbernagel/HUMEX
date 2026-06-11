@@ -27,6 +27,13 @@ window.TAURUS_APP_INFO_CONFIG = {
         'Schließt den Kreis möglichst sauber, ohne stark zu überzeichnen.',
       ],
     },
+    'line-master': {
+      desc: 'Zeichnet in 90 Sekunden die geradeste Linie. Am Ende zählt, wer am ruhigsten und direktesten gezeichnet hat.',
+      tips: [
+        'Setzt den Finger bewusst an und zieht die Linie in einer ruhigen Bewegung.',
+        'Wenig Wackeln und eine direkte Strecke bringen die besten Werte.',
+      ],
+    },
     'formen-meister': {
       desc: 'Zeichnet mehrere Formen nacheinander. Nach jedem Level seht ihr direkt eure Auswertung.',
       tips: [
@@ -52,7 +59,7 @@ window.TAURUS_APP_INFO_CONFIG = {
       desc: 'Reagiert schnell und entscheidet, ob Wortfarbe und Farbwort zusammenpassen.',
       tips: [
         'Schaut zuerst auf die Farbe, nicht auf die Bedeutung des Wortes.',
-        'Tempo hilft, aber falsche Antworten kosten den Rhythmus.',
+        'Nach jeder Antwort startet direkt deine nächste Runde.',
       ],
     },
   },

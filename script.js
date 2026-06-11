@@ -53,6 +53,17 @@ const APPS = [
     allowedPlayers: [2, 4],
   },
   {
+    id:    'line-master',
+    icon:  '━',
+    name:  'Linien-Meister',
+    desc:  'Zeichnet in 90 Sekunden die geradeste Linie. Wer bleibt am ruhigsten und trifft die sauberste Strecke?',
+    href:  'apps/line-master/',
+    color: '#38bdf8',
+    glow:  'rgba(56,189,248,0.55)',
+    bg:    'rgba(56,189,248,0.18)',
+    allowedPlayers: [2, 4],
+  },
+  {
     id:    'formen-meister',
     icon:  '◻️',
     name:  'Formen-Meister',
@@ -88,11 +99,12 @@ const APPS = [
     id:    'stroop-duell',
     icon:  '🎨',
     name:  'Farben-Duell',
-    desc:  'Stroop-Spiel für 2–4 Personen: Entscheidet schnell, ob Wortfarbe und Farbwort zusammenpassen.',
+    desc:  'Stroop-Spiel für 2 oder 4 Personen: Entscheidet schnell, ob Wortfarbe und Farbwort zusammenpassen.',
     href:  'apps/stroop-duell/',
     color: '#ef4444',
     glow:  'rgba(239,68,68,0.55)',
     bg:    'rgba(239,68,68,0.18)',
+    allowedPlayers: [2, 4],
   },
 ];
 
