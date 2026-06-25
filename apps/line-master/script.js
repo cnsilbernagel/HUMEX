@@ -525,8 +525,10 @@ function compactPoints(points) {
 
 function clearCanvas(canvas) {
   const ctx = canvas.getContext('2d');
-  const { w, h } = cssSize(canvas);
-  ctx.clearRect(0, 0, w, h);
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.restore();
 }
 
 function redrawPlayerCanvas(playerId) {
@@ -672,8 +674,7 @@ function drawReferenceShape(canvas, points, level) {
 
 function renderShapeResult(canvas, pointsWithBreaks, score, level) {
   const ctx = canvas.getContext('2d');
-  const { w, h } = cssSize(canvas);
-  ctx.clearRect(0, 0, w, h);
+  clearCanvas(canvas);
   const points = compactPoints(pointsWithBreaks);
   if (points.length < 2) return;
 
