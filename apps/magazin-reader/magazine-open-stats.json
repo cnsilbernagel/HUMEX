@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "storageKey": "taurus_magazine_open_stats_v1",
+  "note": "Die Live-Zaehler werden im Browser dauerhaft unter diesem storageKey gespeichert. In der App koennen sie ueber window.TaurusMagazineStats.export() als JSON ausgelesen werden.",
+  "magazines": {
+    "get-it-magazin-2023.pdf": {
+      "title": "Get it Magazin 2023",
+      "year": 2023,
+      "file": "get-it-magazin-2023.pdf",
+      "opens": 0,
+      "lastOpenedAt": null
+    },
+    "get-it-magazin-2024.pdf": {
+      "title": "Get it Magazin 2024",
+      "year": 2024,
+      "file": "get-it-magazin-2024.pdf",
+      "opens": 0,
+      "lastOpenedAt": null
+    },
+    "get-it-magazin-2025.pdf": {
+      "title": "Get it Magazin 2025",
+      "year": 2025,
+      "file": "get-it-magazin-2025.pdf",
+      "opens": 0,
+      "lastOpenedAt": null
+    }
+  }
+}

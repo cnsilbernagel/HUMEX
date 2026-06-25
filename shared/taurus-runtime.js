@@ -377,19 +377,49 @@
     }, NAV_TRANSITION_DURATION_MS);
   }
 
+  function ensureAppControlTouchStyles() {
+    if (document.getElementById('taurus-app-control-touch-styles')) return;
+    const style = document.createElement('style');
+    style.id = 'taurus-app-control-touch-styles';
+    style.textContent = `
+      .back-btn,
+      [data-taurus-home-control="1"],
+      [data-taurus-confirm-home="1"] {
+        z-index: 3000 !important;
+        pointer-events: auto !important;
+        touch-action: manipulation !important;
+        -webkit-tap-highlight-color: transparent !important;
+      }
+    `;
+    document.head.appendChild(style);
+  }
+
   function bindNavigationTransitions() {
     if (!window.location.pathname.includes('/apps/')) return;
-    document.addEventListener('click', (event) => {
+    ensureAppControlTouchStyles();
+
+    const handleNavigation = (event) => {
       const link = event.target.closest?.('a[href]');
       if (!link) return;
+      if (event.type === 'pointerdown' && event.button && event.button !== 0) return;
 
       const href = link.getAttribute('href');
       if (href !== '../../' && href !== '../..' && href !== '/') return;
       if (link.dataset.taurusNoTransition === '1') return;
+      if (event.type === 'click' && link.__taurusNavigationStartedAt && Date.now() - link.__taurusNavigationStartedAt < 1400) {
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
 
       event.preventDefault();
+      event.stopPropagation();
+      link.__taurusNavigationStartedAt = Date.now();
       navigateWithTransition(link.href, { confirmHome: link.dataset.taurusConfirmHome === '1' });
-    });
+    };
+
+    document.addEventListener('pointerdown', handleNavigation, true);
+    document.addEventListener('click', handleNavigation, true);
   }
 
   function createLaunchOverlay(appName) {
@@ -481,12 +511,12 @@
       </svg>
     `;
     skipBtn.style.cssText = `
-      position: absolute; top: 16px; right: 16px; width: 44px; height: 44px;
+      position: absolute; right: 16px; bottom: 16px; width: 44px; height: 44px;
       display: grid; place-items: center; border: 1px solid rgba(255,255,255,0.14);
       border-radius: 999px; background: rgba(255,255,255,0.08); color: rgba(255,255,255,0.9);
       padding: 0; line-height: 1;
       cursor: pointer; touch-action: manipulation; opacity: 0; pointer-events: none;
-      transform: translateY(-4px); transition: opacity 420ms ease, transform 420ms ease, background 180ms ease;
+      transform: translateY(4px); transition: opacity 420ms ease, transform 420ms ease, background 180ms ease;
     `;
 
     const startBtn = document.createElement('button');

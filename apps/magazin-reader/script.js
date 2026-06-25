@@ -31,6 +31,7 @@ if (typeof pdfjsLib !== 'undefined') {
 /* ── Constants ───────────────────────────────────────────────────────────── */
 const CATALOG_URL   = 'magazines/catalog.json';
 const TOUCH_BLOCK   = 600; /* ms to suppress synthetic click after pointerdown */
+const MAG_STATS_STORAGE_KEY = 'taurus_magazine_open_stats_v1';
 
 /*
  * PDF.js renders into bitmap canvases. On the eyefactive TAURUS the browser
@@ -91,6 +92,7 @@ const ACTIVE_ZONES = (() => {
 /* Shared catalog loaded once */
 let catalog = [];
 let resizeTimer = null;
+const coverCache = new Map();
 
 /* ── Utility ─────────────────────────────────────────────────────────────── */
 
@@ -283,6 +285,115 @@ function onTap(el, handler) {
   });
 }
 
+function magazineId(mag) {
+  return mag.file || `${mag.year || 'unknown'}-${mag.title || 'magazin'}`;
+}
+
+function createEmptyStats() {
+  return {
+    version: 1,
+    updatedAt: null,
+    magazines: {},
+  };
+}
+
+function loadMagazineStats() {
+  try {
+    const raw = localStorage.getItem(MAG_STATS_STORAGE_KEY);
+    if (!raw) return createEmptyStats();
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return createEmptyStats();
+    return {
+      version: 1,
+      updatedAt: parsed.updatedAt || null,
+      magazines: parsed.magazines && typeof parsed.magazines === 'object' ? parsed.magazines : {},
+    };
+  } catch (err) {
+    console.warn('Magazin-Statistik konnte nicht gelesen werden:', err);
+    return createEmptyStats();
+  }
+}
+
+function saveMagazineStats(stats) {
+  try {
+    localStorage.setItem(MAG_STATS_STORAGE_KEY, JSON.stringify(stats));
+  } catch (err) {
+    console.warn('Magazin-Statistik konnte nicht gespeichert werden:', err);
+  }
+}
+
+function trackMagazineOpen(mag) {
+  const stats = loadMagazineStats();
+  const id = magazineId(mag);
+  const now = new Date().toISOString();
+  const current = stats.magazines[id] || {
+    title: mag.title,
+    year: mag.year,
+    file: mag.file,
+    opens: 0,
+    lastOpenedAt: null,
+  };
+  current.title = mag.title;
+  current.year = mag.year;
+  current.file = mag.file;
+  current.opens = (Number(current.opens) || 0) + 1;
+  current.lastOpenedAt = now;
+  stats.magazines[id] = current;
+  stats.updatedAt = now;
+  saveMagazineStats(stats);
+}
+
+window.TaurusMagazineStats = {
+  get: loadMagazineStats,
+  export: () => JSON.stringify(loadMagazineStats(), null, 2),
+  clear: () => localStorage.removeItem(MAG_STATS_STORAGE_KEY),
+};
+
+async function getMagazineCoverDataUrl(mag) {
+  const id = magazineId(mag);
+  if (coverCache.has(id)) return coverCache.get(id);
+
+  const promise = (async () => {
+    const pdfDoc = await pdfjsLib.getDocument(`magazines/${mag.file}`).promise;
+    try {
+      const page = await pdfDoc.getPage(1);
+      const targetW = 360;
+      const targetH = 500;
+      const viewport = page.getViewport({ scale: 1 });
+      const scale = Math.min((targetW - 28) / viewport.width, (targetH - 28) / viewport.height);
+      const renderViewport = page.getViewport({ scale });
+      const buffer = document.createElement('canvas');
+      buffer.width = Math.max(1, Math.floor(renderViewport.width));
+      buffer.height = Math.max(1, Math.floor(renderViewport.height));
+      const bufferCtx = buffer.getContext('2d', { alpha: false, desynchronized: true });
+      bufferCtx.fillStyle = '#fff';
+      bufferCtx.fillRect(0, 0, buffer.width, buffer.height);
+      await page.render({
+        canvasContext: bufferCtx,
+        viewport: renderViewport,
+        intent: 'display',
+        background: 'rgb(255,255,255)',
+      }).promise;
+
+      const cover = document.createElement('canvas');
+      cover.width = targetW;
+      cover.height = targetH;
+      const ctx = cover.getContext('2d', { alpha: false });
+      ctx.fillStyle = '#f8f8fb';
+      ctx.fillRect(0, 0, targetW, targetH);
+      const x = Math.floor((targetW - buffer.width) / 2);
+      const y = Math.floor((targetH - buffer.height) / 2);
+      ctx.drawImage(buffer, x, y);
+      return cover.toDataURL('image/jpeg', 0.84);
+    } finally {
+      pdfDoc.destroy?.();
+    }
+  })();
+
+  coverCache.set(id, promise);
+  return promise;
+}
+
 /* ── Catalog loading ─────────────────────────────────────────────────────── */
 
 async function loadCatalog() {
@@ -345,6 +456,10 @@ function buildZone(n) {
       <span class="flip-tap-prev" aria-hidden="true">‹</span>
       <span class="flip-tap-next" aria-hidden="true">›</span>
     </div>
+    <div class="zone__reader-footer">
+      <button class="reader-back-btn reader-back-btn--footer" id="reader-back-bottom-${n}" type="button"
+              aria-label="Zurück zur Bibliothek">◀ Bibliothek</button>
+    </div>
   `;
 
   zone.appendChild(libView);
@@ -355,6 +470,7 @@ function buildZone(n) {
 
   /* Wire reader-back button */
   onTap(document.getElementById(`reader-back-${n}`), () => closeReader(n));
+  onTap(document.getElementById(`reader-back-bottom-${n}`), () => closeReader(n));
 
   /* Wire flip-area for swipe and tap navigation */
   wireFlipArea(n);
@@ -387,15 +503,27 @@ function fillLibrary(n) {
     card.setAttribute('role', 'button');
     card.setAttribute('tabindex', '0');
     card.innerHTML = `
-      <div class="mag-card__spine" aria-hidden="true"></div>
-      <div class="mag-card__info">
-        <div class="mag-card__year">${mag.year}</div>
-        <div class="mag-card__title">${mag.title}</div>
+      <div class="mag-card__cover-wrap">
+        <div class="mag-card__cover-placeholder" aria-hidden="true">▯</div>
+        <img class="mag-card__cover" alt="" draggable="false" hidden>
       </div>
-      <span class="mag-card__arrow" aria-hidden="true">›</span>
+      <div class="mag-card__year">${mag.year}</div>
+      <div class="mag-card__title">${mag.title}</div>
     `;
     onTap(card, () => openMagazine(n, mag));
     body.appendChild(card);
+
+    const img = card.querySelector('.mag-card__cover');
+    const placeholder = card.querySelector('.mag-card__cover-placeholder');
+    getMagazineCoverDataUrl(mag)
+      .then((src) => {
+        img.src = src;
+        img.hidden = false;
+        placeholder.hidden = true;
+      })
+      .catch((err) => {
+        console.warn(`Cover konnte nicht geladen werden (${mag.file}):`, err);
+      });
   });
 }
 
@@ -405,6 +533,7 @@ async function openMagazine(zoneNum, mag) {
   window.TaurusAudio?.playKey('magazin-reader', 'open_magazine');
   const z = zones[zoneNum];
   if (z.mode === 'reading') return;
+  trackMagazineOpen(mag);
 
   /* Switch to reader view */
   document.getElementById(`view-library-${zoneNum}`).classList.add('zone__view--hidden');
