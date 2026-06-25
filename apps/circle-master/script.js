@@ -81,6 +81,7 @@ PLAYERS.forEach(({ id }) => {
     points: [],
     currentStroke: [],
     currentStrokeWidths: [],
+    submittedAt: null,
   };
 });
 
@@ -307,7 +308,12 @@ function makeNameOverlay(player) {
       <canvas class="name-entry__canvas" id="nameCanvas${player.id}"></canvas>
     </div>
     <div class="name-entry__actions">
-      <button class="name-entry__btn name-entry__btn--clear" id="nameClear${player.id}" type="button" aria-label="Name löschen">↺</button>
+      <button class="name-entry__btn name-entry__btn--clear" id="nameClear${player.id}" type="button" aria-label="Name löschen">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 15.5 13.5 6a3 3 0 0 1 4.2 0l1.3 1.3a3 3 0 0 1 0 4.2l-7.1 7.1H5.5L4 17.1a1.1 1.1 0 0 1 0-1.6Z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M9.5 18.6H20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+        </svg>
+      </button>
       <button class="name-entry__btn name-entry__btn--confirm" id="nameConfirm${player.id}" type="button" aria-label="Name bestätigen">
         <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
           <path d="M20 6 9 17l-5-5" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
@@ -439,6 +445,7 @@ function onDown(e, canvas, player) {
   canvas.setPointerCapture(e.pointerId);
 
   const ps = playerState[player.id];
+  closeSubmitConfirm(player.id);
   ps.activePointer = e.pointerId;
   ps.currentStroke = [];
   ps.currentStrokeWidths = [];
@@ -458,12 +465,12 @@ function onDown(e, canvas, player) {
   ps.currentStrokeWidths.push(DRAW_MAX_WIDTH);
   ps.points.push(pt);
   ps.score = null;
+  ps.submittedAt = null;
   updateScoreDisplay(player.id, null);
   const freezeBtn = $id(`freeze${player.id}`);
   if (freezeBtn) {
     freezeBtn.disabled = true;
     freezeBtn.classList.remove('freeze-btn--frozen');
-    freezeBtn.textContent = '✅ Einreichen';
   }
 }
 
@@ -1029,19 +1036,71 @@ function setupPlayerButtons() {
     $id(`freeze${id}`)?.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       e.stopPropagation();
-      freezePlayer(id);
+      requestSubmitPlayer(id);
     });
-    $id(`clear${id}`)?.addEventListener('click', () => clearPlayerDrawing(id));
+    $id(`clear${id}`)?.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      clearPlayerDrawing(id);
+    });
   });
+}
+
+function closeSubmitConfirm(id) {
+  $id(`submitConfirm${id}`)?.remove();
+}
+
+function requestSubmitPlayer(id) {
+  const ps = playerState[id];
+  if (ps.frozen || ps.score === null || gamePhase !== 'playing') return;
+  closeSubmitConfirm(id);
+  const wrap = $id(`wrap${id}`);
+  if (!wrap) return;
+
+  const overlay = document.createElement('div');
+  overlay.className = 'submit-confirm';
+  overlay.id = `submitConfirm${id}`;
+  overlay.innerHTML = `
+    <div class="submit-confirm__card" role="dialog" aria-modal="true" aria-label="Zeichnung abgeben">
+      <div class="submit-confirm__title">Abgeben?</div>
+      <div class="submit-confirm__text">Danach kannst du deine Zeichnung nicht mehr ändern.</div>
+      <div class="submit-confirm__actions">
+        <button class="submit-confirm__btn" type="button" aria-label="Abbrechen" data-submit-cancel>
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+            <path d="M6 6 18 18M18 6 6 18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+          </svg>
+        </button>
+        <button class="submit-confirm__btn submit-confirm__btn--yes" type="button" aria-label="Abgeben bestätigen" data-submit-confirm>
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+            <path d="M20 6 9 17l-5-5" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  `;
+  overlay.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.target.closest('[data-submit-confirm]')) {
+      closeSubmitConfirm(id);
+      freezePlayer(id);
+      return;
+    }
+    if (e.target.closest('[data-submit-cancel]') || e.target === overlay) closeSubmitConfirm(id);
+  });
+  wrap.appendChild(overlay);
 }
 
 function clearPlayerDrawing(id) {
   if (gamePhase !== 'playing') return;
   const ps = playerState[id];
   if (ps.frozen) return;
+  closeSubmitConfirm(id);
   ps.points = [];
   ps.currentStroke = [];
+  ps.currentStrokeWidths = [];
   ps.score = null;
+  ps.submittedAt = null;
 
   const canvas = $id(`canvas${id}`);
   if (canvas) clearCanvas(canvas);
@@ -1051,7 +1110,6 @@ function clearPlayerDrawing(id) {
   if (freezeBtn) {
     freezeBtn.disabled = true;
     freezeBtn.classList.remove('freeze-btn--frozen');
-    freezeBtn.textContent = '✅ Einreichen';
   }
 
   const hint = $id(`hint${id}`);
@@ -1063,9 +1121,9 @@ function freezePlayer(id) {
   if (ps.frozen || ps.score === null || gamePhase !== 'playing') return;
 
   ps.frozen = true;
+  ps.submittedAt = performance.now();
   const btn = $id(`freeze${id}`);
   if (!btn) return;
-  btn.textContent = '✅ Eingereicht';
   btn.disabled = true;
   btn.classList.add('freeze-btn--frozen');
 
@@ -1103,6 +1161,8 @@ function applyLevelUI() {
     ps.points = [];
     ps.currentStroke = [];
     ps.currentStrokeWidths = [];
+    ps.submittedAt = null;
+    closeSubmitConfirm(id);
 
     updateScoreDisplay(id, null);
 
@@ -1120,15 +1180,14 @@ function applyLevelUI() {
 
     const freezeBtn = $id(`freeze${id}`);
     if (freezeBtn) {
-      freezeBtn.textContent = '✅ Einreichen';
       freezeBtn.classList.remove('freeze-btn--frozen');
       freezeBtn.disabled = true;
     }
 
     const clearBtn = $id(`clear${id}`);
     if (clearBtn) {
-      clearBtn.hidden = !!level.clearOnDown;
-      clearBtn.disabled = level.clearOnDown;
+      clearBtn.hidden = false;
+      clearBtn.disabled = true;
     }
   });
 }
@@ -1341,6 +1400,7 @@ function endLevel() {
 
   PLAYERS.forEach(({ id }) => {
     levelResults[getLevel().key][id] = playerState[id].score;
+    if (!playerState[id].frozen) playerState[id].submittedAt = Number.POSITIVE_INFINITY;
 
     const freezeBtn = $id(`freeze${id}`);
     if (freezeBtn) freezeBtn.disabled = true;
@@ -1402,8 +1462,15 @@ function showResults() {
       color: p.accentColor,
       byLevel,
       avg,
+      submittedAt: playerState[p.id].submittedAt ?? Number.POSITIVE_INFINITY,
     };
-  }).sort((a, b) => (b.avg ?? -1) - (a.avg ?? -1));
+  }).sort((a, b) => {
+    const scoreDiff = (b.avg ?? -1) - (a.avg ?? -1);
+    if (scoreDiff !== 0) return scoreDiff;
+    const timeDiff = (a.submittedAt ?? Number.POSITIVE_INFINITY) - (b.submittedAt ?? Number.POSITIVE_INFINITY);
+    if (timeDiff !== 0) return timeDiff;
+    return a.id - b.id;
+  });
 
   const medals = ['🥇', '🥈', '🥉', '4.'];
 
