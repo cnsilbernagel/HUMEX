@@ -6,10 +6,11 @@
   const MUTE_KEY = 'taurus_audio_muted';
   const GAME_MUSIC_KEY = 'taurus_game_music_enabled';
   const MODERATION_VOICE_KEY = 'taurus_moderation_voice_enabled';
-  const LAUNCH_TRANSITION_DURATION_MS = 3000;
+  const LAUNCH_TRANSITION_DURATION_MS = 2000;
   const INTRO_MUSIC_DUCK_VOLUME = 0.2;
   const INTRO_MUSIC_DUCK_FADE_MS = 700;
   const INTRO_MUSIC_RESTORE_FADE_MS = 900;
+  const INTRO_SKIP_DELAY_MS = 1500;
   const NAV_TRANSITION_DURATION_MS = 650;
   const VALID_PLAYER_COUNTS = [2, 3, 4];
   const DEFAULT_PLAYER_COUNT = 4;
@@ -566,17 +567,25 @@
 
   async function runAutomaticLaunchIntro(appName, overlay, card, skipBtn) {
     await startAppBackgroundMusic(appName);
-    let introVoice = null;
+    const introVoice = createKeyAudio(appName, 'intro_voice', { requiresModerationEnabled: true, volume: 1 });
+    let introFinished = false;
+
+    if (introVoice) {
+      setTimeout(() => {
+        if (!introFinished) fadeAppMusicTo(INTRO_MUSIC_DUCK_VOLUME, INTRO_MUSIC_DUCK_FADE_MS);
+      }, Math.max(0, LAUNCH_TRANSITION_DURATION_MS - INTRO_MUSIC_DUCK_FADE_MS));
+    }
 
     setTimeout(async () => {
       card.hidden = false;
-      setTimeout(() => {
+
+      const revealSkipButton = () => {
         if (skipBtn && launchGateResolve) {
           skipBtn.style.opacity = '1';
           skipBtn.style.pointerEvents = 'auto';
           skipBtn.style.transform = 'translateY(0)';
         }
-      }, 3000);
+      };
 
       if (skipBtn) {
         skipBtn.addEventListener('pointerdown', (e) => {
@@ -589,19 +598,21 @@
         }, { once: true });
       }
 
-      introVoice = createKeyAudio(appName, 'intro_voice', { requiresModerationEnabled: true, volume: 1 });
-
       if (introVoice) {
-        await fadeAppMusicTo(INTRO_MUSIC_DUCK_VOLUME, INTRO_MUSIC_DUCK_FADE_MS);
         try {
           const voiceFinished = waitForAudioEnd(introVoice);
           await introVoice.play();
+          setTimeout(revealSkipButton, INTRO_SKIP_DELAY_MS);
           await voiceFinished;
         } catch (_) {
           // If autoplay is blocked, continue so the game is not stuck behind the launch gate.
+          setTimeout(revealSkipButton, INTRO_SKIP_DELAY_MS);
         }
+      } else {
+        setTimeout(revealSkipButton, INTRO_SKIP_DELAY_MS);
       }
 
+      introFinished = true;
       finishLaunchOverlay(overlay);
     }, LAUNCH_TRANSITION_DURATION_MS);
   }
