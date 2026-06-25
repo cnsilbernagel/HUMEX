@@ -13,6 +13,7 @@ const RESULT_INFO_MUSIC_DUCK_FADE_MS = 650;
 const RESULT_INFO_MUSIC_RESTORE_FADE_MS = 900;
 const DRAW_MIN_WIDTH = 2.35;
 const DRAW_MAX_WIDTH = 5.25;
+const DAILY_HIGHSCORE_KEY = 'taurus_circle_master_daily_highscore';
 // 72 bins = 5° resolution across 360°, used to sample radial distance per angle segment for harmonic shape matching.
 const HARMONIC_ANALYSIS_BINS = 72;
 const HARMONIC_EPSILON = 1e-6;
@@ -1390,6 +1391,55 @@ function resultBadgeMarkup(isWinner) {
   return isWinner ? '<div class="result-badge">Gewinner!</div>' : '<div class="result-badge-spacer" aria-hidden="true"></div>';
 }
 
+function getDailyHighscore() {
+  try {
+    const raw = sessionStorage.getItem(DAILY_HIGHSCORE_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+function setDailyHighscore(entry) {
+  try {
+    sessionStorage.setItem(DAILY_HIGHSCORE_KEY, JSON.stringify(entry));
+  } catch (_) {}
+}
+
+function updateDailyHighscore(winner) {
+  if (!winner || winner.avg === null) return getDailyHighscore();
+  const current = getDailyHighscore();
+  if (current && Number(current.score) >= winner.avg) return current;
+  const ps = playerState[winner.id];
+  const entry = {
+    score: winner.avg,
+    playerId: winner.id,
+    color: winner.color,
+    nameImage: ps?.nameImage || null,
+  };
+  setDailyHighscore(entry);
+  return entry;
+}
+
+function renderDailyHighscore(entry) {
+  const el = $id('dailyHighscore');
+  if (!el) return;
+  if (!entry || !Number.isFinite(Number(entry.score))) {
+    el.hidden = true;
+    el.innerHTML = '';
+    return;
+  }
+  const nameMarkup = entry.nameImage
+    ? `<img class="daily-highscore__signature" src="${svgDataUrl(entry.nameImage)}" alt="Highscore Name" draggable="false">`
+    : `<span class="daily-highscore__fallback">Spieler ${entry.playerId}</span>`;
+  el.innerHTML = `
+    <span class="daily-highscore__label">Highscore heute</span>
+    <span class="daily-highscore__name" style="color:${entry.color || '#eeeeff'}">${nameMarkup}</span>
+    <span class="daily-highscore__score" style="color:${entry.color || '#eeeeff'}">${entry.score} %</span>
+  `;
+  el.hidden = false;
+}
+
 function endLevel() {
   if (gamePhase !== 'playing') return;
   gamePhase = 'ready';
@@ -1474,6 +1524,7 @@ function showResults() {
   });
 
   const medals = ['🥇', '🥈', '🥉', '4.'];
+  renderDailyHighscore(updateDailyHighscore(ranked[0]));
 
   grid.innerHTML = ranked.map((p, idx) => {
     const isWinner = idx === 0 && p.avg !== null;

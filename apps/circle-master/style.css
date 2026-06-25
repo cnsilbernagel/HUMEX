@@ -707,6 +707,53 @@ html, body {
   text-align: center;
 }
 
+.daily-highscore {
+  align-self: center;
+  display: grid;
+  grid-template-columns: auto minmax(92px, 160px) auto;
+  align-items: center;
+  gap: 12px;
+  max-width: 100%;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.055);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+}
+
+.daily-highscore__label {
+  color: var(--text-muted);
+  font-size: clamp(0.62rem, 1vw, 0.78rem);
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.daily-highscore__name {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.daily-highscore__signature {
+  width: 150px;
+  height: 38px;
+  object-fit: contain;
+  display: block;
+}
+
+.daily-highscore__fallback {
+  font-size: 0.82rem;
+  font-weight: 800;
+}
+
+.daily-highscore__score {
+  font-size: clamp(0.9rem, 1.5vw, 1.15rem);
+  font-weight: 1000;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 .results-grid {
   display: flex;
   flex-direction: column;
