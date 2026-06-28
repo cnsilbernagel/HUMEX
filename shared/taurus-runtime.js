@@ -504,6 +504,7 @@
     const skipBtn = document.createElement('button');
     skipBtn.type = 'button';
     skipBtn.setAttribute('aria-label', 'Moderation überspringen');
+    skipBtn.dataset.taurusIntroSkip = '1';
     skipBtn.innerHTML = `
       <svg viewBox="0 0 28 28" width="28" height="28" aria-hidden="true" focusable="false">
         <path d="M4.5 6.5 12 14l-7.5 7.5" fill="none" stroke="currentColor" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
@@ -512,7 +513,7 @@
       </svg>
     `;
     skipBtn.style.cssText = `
-      position: absolute; right: 16px; bottom: 16px; width: 44px; height: 44px;
+      position: absolute; right: 16px; bottom: 16px; z-index: 4; width: 44px; height: 44px;
       display: grid; place-items: center; border: 1px solid rgba(255,255,255,0.14);
       border-radius: 999px; background: rgba(255,255,255,0.08); color: rgba(255,255,255,0.9);
       padding: 0; line-height: 1;
@@ -578,24 +579,59 @@
 
     setTimeout(async () => {
       card.hidden = false;
+      let skipHandled = false;
 
       const revealSkipButton = () => {
-        if (skipBtn && launchGateResolve) {
+        if (skipBtn && launchGateResolve && document.body.contains(skipBtn)) {
           skipBtn.style.opacity = '1';
           skipBtn.style.pointerEvents = 'auto';
           skipBtn.style.transform = 'translateY(0)';
         }
       };
 
+      const eventHitsSkipButton = (event) => {
+        if (!skipBtn || skipBtn.style.pointerEvents !== 'auto') return false;
+        if (event.target?.closest?.('[data-taurus-intro-skip="1"]')) return true;
+        const rect = skipBtn.getBoundingClientRect();
+        const contains = (x, y) => x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom;
+        if (event.changedTouches?.length) {
+          return Array.from(event.changedTouches).some((touch) => contains(touch.clientX, touch.clientY));
+        }
+        if (Number.isFinite(event.clientX) && Number.isFinite(event.clientY)) {
+          return contains(event.clientX, event.clientY);
+        }
+        return false;
+      };
+
+      const removeSkipListeners = () => {
+        document.removeEventListener('pointerdown', handleSkipPointerDown, true);
+        document.removeEventListener('touchstart', handleSkipPointerDown, true);
+      };
+
+      const activateSkip = (event) => {
+        if (skipHandled || !launchGateResolve || !eventHitsSkipButton(event)) return;
+        skipHandled = true;
+        removeSkipListeners();
+        event.preventDefault?.();
+        event.stopPropagation?.();
+        if (introVoice) {
+          introVoice.pause();
+          introVoice.currentTime = 0;
+        }
+        finishLaunchOverlay(overlay);
+      };
+
+      function handleSkipPointerDown(event) {
+        activateSkip(event);
+      }
+
       if (skipBtn) {
+        document.addEventListener('pointerdown', handleSkipPointerDown, true);
+        document.addEventListener('touchstart', handleSkipPointerDown, { capture: true, passive: false });
         skipBtn.addEventListener('pointerdown', (e) => {
           e.stopPropagation();
-          if (introVoice) {
-            introVoice.pause();
-            introVoice.currentTime = 0;
-          }
-          finishLaunchOverlay(overlay);
-        }, { once: true });
+          activateSkip(e);
+        });
       }
 
       if (introVoice) {
@@ -613,6 +649,7 @@
       }
 
       introFinished = true;
+      removeSkipListeners();
       finishLaunchOverlay(overlay);
     }, LAUNCH_TRANSITION_DURATION_MS);
   }
