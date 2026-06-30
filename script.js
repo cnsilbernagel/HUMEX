@@ -126,6 +126,19 @@ const LAUNCH_FADE_DURATION_MS = 3000;
 const BUBBLE_COLLISION_SOUND_THROTTLE_MS = 420;
 const BUBBLE_COLLISION_SOUND_MIN_SPEED = 3.2;
 const HUB_MUSIC_VOLUME = 0.42;
+const AIR_HOCKEY_THROW_WINDOW_MS = 4500;
+const AIR_HOCKEY_THROW_MIN_SPEED = 13.5;
+const AIR_HOCKEY_IMPACT_MIN_SPEED = 8.5;
+const AIR_HOCKEY_IMPACT_WINDOW_MS = 4200;
+const AIR_HOCKEY_GOAL_RATIO = 0.36;
+const AIR_HOCKEY_SCORE_TO_WIN = 2;
+const AIR_HOCKEY_TRIGGER_THROW_COUNT = 3;
+const AIR_HOCKEY_PUCK_RADIUS = 34;
+const AIR_HOCKEY_MALLET_RADIUS = 56;
+const AIR_HOCKEY_MAX_PUCK_SPEED = 36;
+const AIR_HOCKEY_PUCK_FRICTION = 0.994;
+const AIR_HOCKEY_MALLET_FRICTION = 0.72;
+const AIR_HOCKEY_PUCK_SOUND_THROTTLE_MS = 90;
 const VISIBLE_APPS_KEY = 'taurus_visible_apps';
 const EDGE_LIGHT_KEY = 'taurus_edge_light';
 const DETAIL_VOICE_KEY = 'taurus_detail_voice_enabled';
@@ -153,6 +166,22 @@ let rafId = null;
 let lastBubbleCollisionSound = 0;
 let bubbleCollisionAudio = null;
 let bubbleCollisionAudioSrc = null;
+let airHockeyActive = false;
+let airHockeyTransitioning = false;
+let airHockeyScores = { left: 0, right: 0 };
+let airHockeyRoundLocked = false;
+let airHockeyFieldEl = null;
+let airHockeyScoreEl = null;
+let airHockeyHomeBtn = null;
+let airHockeyConfirmEl = null;
+let airHockeyMusicAudio = null;
+let airHockeyMusicSrc = null;
+let airHockeyPuckAudio = null;
+let airHockeyPuckAudioSrc = null;
+let lastAirHockeyPuckSound = 0;
+let airHockeyActors = { puck: null, left: null, right: null };
+let recentBubbleThrows = [];
+let recentBubbleImpacts = [];
 
 /** @type {{ app: object, x: number, y: number, vx: number, vy: number,
  *            r: number, el: HTMLElement, captured: number|null,
@@ -284,6 +313,7 @@ function rebuildBubbles() {
   bubbles.splice(0, bubbles.length);
   arena.innerHTML = '';
   createBubbles();
+  if (airHockeyActive || airHockeyTransitioning) buildAirHockeyField();
 }
 
 function parseVisibleApps() {
@@ -346,6 +376,8 @@ function bindBubblePointer(bubble) {
   el.addEventListener('pointerdown', (e) => {
     e.preventDefault();
     e.stopPropagation();
+    if (airHockeyActive && bubble.airHockeyRole === 'puck') return;
+    if (airHockeyActive && !bubble.airHockeyRole) return;
     if (bubble.captured !== null) return;
 
     bubble.captured = e.pointerId;
@@ -358,7 +390,7 @@ function bindBubblePointer(bubble) {
     bubble.vx = 0;
     bubble.vy = 0;
     bubble.history = [{ x: e.clientX, y: e.clientY, t: bubble.startT }];
-    window.TaurusAudio?.playKey('hub', 'bubble_tap');
+    if (!airHockeyActive) window.TaurusAudio?.playKey('hub', 'bubble_tap');
   }, { passive: false });
 
   el.addEventListener('pointermove', (e) => {
@@ -366,10 +398,20 @@ function bindBubblePointer(bubble) {
     e.preventDefault();
 
     const rect = arena.getBoundingClientRect();
+    const now = performance.now();
+    const prev = bubble.history[bubble.history.length - 1];
     bubble.x = clamp(e.clientX - rect.left, bubble.r + SAFE_PADDING, arenaW - bubble.r - SAFE_PADDING);
     bubble.y = clamp(e.clientY - rect.top,  bubble.r + SAFE_PADDING, arenaH - bubble.r - SAFE_PADDING);
 
-    const now = performance.now();
+    if (airHockeyActive && bubble.airHockeyRole) {
+      clampAirHockeyMallet(bubble);
+      if (prev && now > prev.t) {
+        const frameScale = MS_PER_FRAME / (now - prev.t);
+        bubble.vx = (e.clientX - prev.x) * frameScale;
+        bubble.vy = (e.clientY - prev.y) * frameScale;
+      }
+    }
+
     bubble.history.push({ x: e.clientX, y: e.clientY, t: now });
     if (bubble.history.length > THROW_HISTORY) bubble.history.shift();
   }, { passive: false });
@@ -382,8 +424,10 @@ function bindBubblePointer(bubble) {
   el.addEventListener('pointercancel', (e) => {
     if (bubble.captured !== e.pointerId) return;
     bubble.captured = null;
-    bubble.vx = 0;
-    bubble.vy = 0;
+    if (!airHockeyActive) {
+      bubble.vx = 0;
+      bubble.vy = 0;
+    }
     el.classList.remove('bubble--pressed');
   });
 }
@@ -397,7 +441,7 @@ function finishCapture(bubble, e) {
   const dist = Math.hypot(dx, dy);
   const dt   = performance.now() - bubble.startT;
 
-  if (dist < TAP_DIST_PX && dt < TAP_TIME_MS) {
+  if (!airHockeyActive && dist < TAP_DIST_PX && dt < TAP_TIME_MS) {
     // ── Tap: show detail popup ──
     bubble.captured = null;
     el.releasePointerCapture(e.pointerId);
@@ -420,11 +464,16 @@ function finishCapture(bubble, e) {
         bubble.vx = (bubble.vx / spd) * MAX_SPEED;
         bubble.vy = (bubble.vy / spd) * MAX_SPEED;
       }
+      if (!airHockeyActive) recordBubbleThrow(bubble, spd);
     }
   }
 
   bubble.captured = null;
   el.releasePointerCapture(e.pointerId);
+  if (airHockeyActive && bubble.airHockeyRole) {
+    bubble.vx *= 0.35;
+    bubble.vy *= 0.35;
+  }
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
@@ -442,6 +491,11 @@ function tick() {
 }
 
 function updatePhysics() {
+  if (airHockeyActive) {
+    updateAirHockeyPhysics();
+    return;
+  }
+
   const n = bubbles.length;
 
   // 1. Update free (non-captured) bubbles
@@ -465,10 +519,10 @@ function updatePhysics() {
     const minY = b.r + SAFE_PADDING;
     const maxY = arenaH - b.r - SAFE_PADDING;
 
-    if (b.x < minX) { b.x = minX; b.vx =  Math.abs(b.vx) * RESTITUTION; maybePlayBubbleCollisionSound(Math.hypot(b.vx, b.vy)); }
-    if (b.x > maxX) { b.x = maxX; b.vx = -Math.abs(b.vx) * RESTITUTION; maybePlayBubbleCollisionSound(Math.hypot(b.vx, b.vy)); }
-    if (b.y < minY) { b.y = minY; b.vy =  Math.abs(b.vy) * RESTITUTION; maybePlayBubbleCollisionSound(Math.hypot(b.vx, b.vy)); }
-    if (b.y > maxY) { b.y = maxY; b.vy = -Math.abs(b.vy) * RESTITUTION; maybePlayBubbleCollisionSound(Math.hypot(b.vx, b.vy)); }
+    if (b.x < minX) { b.x = minX; b.vx =  Math.abs(b.vx) * RESTITUTION; handleBubbleImpact(b, Math.hypot(b.vx, b.vy)); }
+    if (b.x > maxX) { b.x = maxX; b.vx = -Math.abs(b.vx) * RESTITUTION; handleBubbleImpact(b, Math.hypot(b.vx, b.vy)); }
+    if (b.y < minY) { b.y = minY; b.vy =  Math.abs(b.vy) * RESTITUTION; handleBubbleImpact(b, Math.hypot(b.vx, b.vy)); }
+    if (b.y > maxY) { b.y = maxY; b.vy = -Math.abs(b.vy) * RESTITUTION; handleBubbleImpact(b, Math.hypot(b.vx, b.vy)); }
   }
 
   // 2. Bubble–bubble collisions (elastic)
@@ -531,7 +585,7 @@ function resolveCollision(a, b) {
       bubble.vy = (bubble.vy / spd) * MAX_SPEED;
     }
   });
-  maybePlayBubbleCollisionSound(Math.abs(dot));
+  handleBubbleImpact(a, Math.abs(dot), b);
 }
 
 function renderBubbles() {
@@ -541,7 +595,7 @@ function renderBubbles() {
     let hoverX = 0;
     let hoverY = 0;
 
-    if (b.captured === null) {
+    if (!airHockeyActive && b.captured === null) {
       const t = now * HOVER_SPEED + b.hoverPhase;
       hoverX = Math.cos(t) * b.hoverX;
       hoverY = Math.sin(t * 1.23) * b.hoverY;
@@ -549,6 +603,442 @@ function renderBubbles() {
 
     b.el.style.transform = `translate(${b.x - b.r + hoverX}px, ${b.y - b.r + hoverY}px)`;
   });
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   AIR HOCKEY EASTER EGG
+═══════════════════════════════════════════════════════════════════════════ */
+
+function recordBubbleThrow(bubble, speed) {
+  if (airHockeyActive || airHockeyTransitioning || speed < AIR_HOCKEY_THROW_MIN_SPEED) return;
+  const now = performance.now();
+  recentBubbleThrows = recentBubbleThrows
+    .filter((item) => now - item.t <= AIR_HOCKEY_THROW_WINDOW_MS)
+    .concat({ bubble, t: now, speed });
+  maybeTriggerAirHockey();
+}
+
+function handleBubbleImpact(bubble, impactSpeed, otherBubble = null) {
+  if (airHockeyActive) {
+    maybePlayAirHockeyPuckSound(impactSpeed);
+    return;
+  }
+
+  maybePlayBubbleCollisionSound(impactSpeed);
+  if (airHockeyTransitioning || impactSpeed < AIR_HOCKEY_IMPACT_MIN_SPEED) return;
+
+  const now = performance.now();
+  recentBubbleImpacts = recentBubbleImpacts
+    .filter((item) => now - item.t <= AIR_HOCKEY_IMPACT_WINDOW_MS)
+    .concat({ bubble, otherBubble, t: now, speed: impactSpeed });
+  maybeTriggerAirHockey();
+}
+
+function maybeTriggerAirHockey() {
+  if (airHockeyActive || airHockeyTransitioning) return;
+  if (bubbles.length < 3) return;
+
+  const now = performance.now();
+  recentBubbleThrows = recentBubbleThrows.filter((item) => now - item.t <= AIR_HOCKEY_THROW_WINDOW_MS);
+  recentBubbleImpacts = recentBubbleImpacts.filter((item) => now - item.t <= AIR_HOCKEY_IMPACT_WINDOW_MS);
+
+  if (recentBubbleThrows.length >= AIR_HOCKEY_TRIGGER_THROW_COUNT) {
+    enterAirHockeyMode();
+  }
+}
+
+function enterAirHockeyMode() {
+  if (airHockeyActive || airHockeyTransitioning) return;
+  if (bubbles.length < 3) return;
+
+  airHockeyTransitioning = true;
+  hideDetail();
+  closeSettings();
+  recentBubbleThrows = [];
+  recentBubbleImpacts = [];
+  airHockeyScores = { left: 0, right: 0 };
+  airHockeyRoundLocked = false;
+
+  buildAirHockeyField();
+  document.body.classList.add('air-hockey-transition');
+  fadeHubMusicTo(0, 700);
+  startAirHockeyMusic();
+  setupAirHockeyActors();
+
+  updateAirHockeyScore();
+  window.setTimeout(() => {
+    airHockeyActive = true;
+    airHockeyTransitioning = false;
+    document.body.classList.remove('air-hockey-transition');
+    document.body.classList.add('air-hockey-mode');
+    if (airHockeyFieldEl) airHockeyFieldEl.classList.add('air-hockey-field--active');
+  }, 720);
+}
+
+function setupAirHockeyActors() {
+  const [puck, left, right] = bubbles;
+  if (!puck || !left || !right) return;
+
+  airHockeyActors = { puck, left, right };
+
+  bubbles.forEach((bubble) => {
+    bubble.captured = null;
+    bubble.vx = 0;
+    bubble.vy = 0;
+    bubble.hoverX = 0;
+    bubble.hoverY = 0;
+    bubble.airHockeyRole = null;
+    bubble.el.classList.remove('bubble--air-puck', 'bubble--air-mallet', 'bubble--air-mallet-left', 'bubble--air-mallet-right');
+    bubble.el.classList.add('bubble--air-hidden');
+  });
+
+  configureAirHockeyActor(puck, 'puck', AIR_HOCKEY_PUCK_RADIUS, arenaW / 2, arenaH / 2);
+  configureAirHockeyActor(left, 'left', AIR_HOCKEY_MALLET_RADIUS, arenaW * 0.18, arenaH / 2);
+  configureAirHockeyActor(right, 'right', AIR_HOCKEY_MALLET_RADIUS, arenaW * 0.82, arenaH / 2);
+}
+
+function configureAirHockeyActor(bubble, role, radius, x, y) {
+  bubble.airHockeyRole = role;
+  bubble.r = radius;
+  bubble.x = x;
+  bubble.y = y;
+  bubble.vx = 0;
+  bubble.vy = 0;
+  bubble.el.classList.remove('bubble--air-hidden');
+  bubble.el.classList.add(role === 'puck' ? 'bubble--air-puck' : 'bubble--air-mallet');
+  if (role === 'left') bubble.el.classList.add('bubble--air-mallet-left');
+  if (role === 'right') bubble.el.classList.add('bubble--air-mallet-right');
+  bubble.el.style.width = `${radius * 2}px`;
+  bubble.el.style.height = `${radius * 2}px`;
+  clampAirHockeyMallet(bubble);
+}
+
+function buildAirHockeyField() {
+  removeAirHockeyField();
+
+  airHockeyFieldEl = document.createElement('div');
+  airHockeyFieldEl.className = 'air-hockey-field';
+  airHockeyFieldEl.setAttribute('aria-hidden', 'true');
+  airHockeyFieldEl.innerHTML = `
+    <div class="air-hockey-field__center-line"></div>
+    <div class="air-hockey-field__center-circle"></div>
+    <div class="air-hockey-field__goal air-hockey-field__goal--left"></div>
+    <div class="air-hockey-field__goal air-hockey-field__goal--right"></div>
+  `;
+  arena.prepend(airHockeyFieldEl);
+
+  airHockeyScoreEl = document.createElement('div');
+  airHockeyScoreEl.className = 'air-hockey-score';
+  airHockeyScoreEl.setAttribute('aria-live', 'polite');
+  document.body.appendChild(airHockeyScoreEl);
+
+  airHockeyHomeBtn = document.createElement('button');
+  airHockeyHomeBtn.className = 'air-hockey-home';
+  airHockeyHomeBtn.type = 'button';
+  airHockeyHomeBtn.setAttribute('aria-label', 'Air Hockey beenden');
+  airHockeyHomeBtn.innerHTML = `
+    <svg viewBox="0 0 24 24" width="27" height="27" aria-hidden="true" focusable="false">
+      <path d="M3 11.5 12 4l9 7.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M5.5 10.5V20h13v-9.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/>
+      <path d="M9.5 20v-6h5v6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/>
+    </svg>
+  `;
+  airHockeyHomeBtn.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    playUiClick();
+    showAirHockeyExitConfirm();
+  });
+  document.body.appendChild(airHockeyHomeBtn);
+}
+
+function removeAirHockeyField() {
+  airHockeyFieldEl?.remove();
+  airHockeyScoreEl?.remove();
+  airHockeyHomeBtn?.remove();
+  airHockeyConfirmEl?.remove();
+  airHockeyFieldEl = null;
+  airHockeyScoreEl = null;
+  airHockeyHomeBtn = null;
+  airHockeyConfirmEl = null;
+}
+
+function updateAirHockeyPhysics() {
+  const puck = airHockeyActors.puck;
+  const mallets = [airHockeyActors.left, airHockeyActors.right].filter(Boolean);
+  if (!puck) return;
+
+  mallets.forEach((mallet) => {
+    clampAirHockeyMallet(mallet);
+    if (mallet.captured === null) {
+      mallet.vx *= AIR_HOCKEY_MALLET_FRICTION;
+      mallet.vy *= AIR_HOCKEY_MALLET_FRICTION;
+      if (Math.abs(mallet.vx) < MIN_SPEED) mallet.vx = 0;
+      if (Math.abs(mallet.vy) < MIN_SPEED) mallet.vy = 0;
+    }
+  });
+
+  const goal = getAirHockeyGoalBounds();
+
+  if (!airHockeyRoundLocked) {
+    puck.vx *= AIR_HOCKEY_PUCK_FRICTION;
+    puck.vy *= AIR_HOCKEY_PUCK_FRICTION;
+
+    if (Math.abs(puck.vx) < MIN_SPEED) puck.vx = 0;
+    if (Math.abs(puck.vy) < MIN_SPEED) puck.vy = 0;
+
+    puck.x += puck.vx;
+    puck.y += puck.vy;
+
+    const minX = puck.r + SAFE_PADDING;
+    const maxX = arenaW - puck.r - SAFE_PADDING;
+    const minY = puck.r + SAFE_PADDING;
+    const maxY = arenaH - puck.r - SAFE_PADDING;
+    const inGoal = puck.y >= goal.top && puck.y <= goal.bottom;
+
+    if (puck.x < minX) {
+      if (inGoal) {
+        scoreAirHockeyPoint('right');
+      } else {
+        puck.x = minX;
+        puck.vx = Math.abs(puck.vx) * 0.96;
+        maybePlayAirHockeyPuckSound(Math.hypot(puck.vx, puck.vy));
+      }
+    }
+    if (puck.x > maxX) {
+      if (inGoal) {
+        scoreAirHockeyPoint('left');
+      } else {
+        puck.x = maxX;
+        puck.vx = -Math.abs(puck.vx) * 0.96;
+        maybePlayAirHockeyPuckSound(Math.hypot(puck.vx, puck.vy));
+      }
+    }
+    if (puck.y < minY) { puck.y = minY; puck.vy = Math.abs(puck.vy) * 0.96; maybePlayAirHockeyPuckSound(Math.hypot(puck.vx, puck.vy)); }
+    if (puck.y > maxY) { puck.y = maxY; puck.vy = -Math.abs(puck.vy) * 0.96; maybePlayAirHockeyPuckSound(Math.hypot(puck.vx, puck.vy)); }
+
+    mallets.forEach((mallet) => resolveAirHockeyMalletHit(mallet, puck));
+    capAirHockeyPuckSpeed(puck);
+  }
+}
+
+function resolveAirHockeyMalletHit(mallet, puck) {
+  if (!mallet || !puck) return;
+
+  const dx = puck.x - mallet.x;
+  const dy = puck.y - mallet.y;
+  const minDist = puck.r + mallet.r;
+  const distSq = dx * dx + dy * dy;
+  if (distSq >= minDist * minDist || distSq === 0) return;
+
+  const dist = Math.sqrt(distSq);
+  const nx = dx / dist;
+  const ny = dy / dist;
+  const overlap = minDist - dist;
+  puck.x += nx * overlap;
+  puck.y += ny * overlap;
+
+  const malletSpeedTowardPuck = mallet.vx * nx + mallet.vy * ny;
+  const puckSpeedTowardMallet = puck.vx * nx + puck.vy * ny;
+  const impulse = Math.max(3.5, malletSpeedTowardPuck * 1.18 - puckSpeedTowardMallet * 0.42);
+
+  puck.vx += nx * impulse + mallet.vx * 0.18;
+  puck.vy += ny * impulse + mallet.vy * 0.18;
+  capAirHockeyPuckSpeed(puck);
+  maybePlayAirHockeyPuckSound(Math.max(Math.hypot(mallet.vx, mallet.vy), Math.hypot(puck.vx, puck.vy)));
+}
+
+function capAirHockeyPuckSpeed(bubble) {
+  const spd = Math.hypot(bubble.vx, bubble.vy);
+  if (spd > AIR_HOCKEY_MAX_PUCK_SPEED) {
+    bubble.vx = (bubble.vx / spd) * AIR_HOCKEY_MAX_PUCK_SPEED;
+    bubble.vy = (bubble.vy / spd) * AIR_HOCKEY_MAX_PUCK_SPEED;
+  }
+}
+
+function clampAirHockeyMallet(bubble) {
+  if (!bubble || (bubble.airHockeyRole !== 'left' && bubble.airHockeyRole !== 'right')) return;
+
+  const centerGap = Math.max(20, bubble.r * 0.36);
+  const minX = bubble.r + SAFE_PADDING;
+  const maxX = arenaW - bubble.r - SAFE_PADDING;
+  const minY = bubble.r + SAFE_PADDING;
+  const maxY = arenaH - bubble.r - SAFE_PADDING;
+
+  if (bubble.airHockeyRole === 'left') {
+    bubble.x = clamp(bubble.x, minX, arenaW / 2 - centerGap - bubble.r);
+  } else {
+    bubble.x = clamp(bubble.x, arenaW / 2 + centerGap + bubble.r, maxX);
+  }
+  bubble.y = clamp(bubble.y, minY, maxY);
+}
+
+function getAirHockeyGoalBounds() {
+  const goalH = arenaH * AIR_HOCKEY_GOAL_RATIO;
+  const top = (arenaH - goalH) / 2;
+  return { top, bottom: top + goalH };
+}
+
+function scoreAirHockeyPoint(side) {
+  if (airHockeyRoundLocked) return;
+  airHockeyRoundLocked = true;
+  airHockeyScores[side] += 1;
+  updateAirHockeyScore(side);
+  window.TaurusAudio?.playKey?.('hub', 'air_hockey_goal');
+
+  const hasWinner = airHockeyScores[side] >= AIR_HOCKEY_SCORE_TO_WIN;
+  window.setTimeout(() => {
+    if (!airHockeyActive) return;
+    if (hasWinner) {
+      resetAirHockeyMatch(side);
+      return;
+    }
+    resetAirHockeyPucks();
+    airHockeyRoundLocked = false;
+  }, hasWinner ? 1600 : 900);
+}
+
+function resetAirHockeyMatch(winnerSide) {
+  updateAirHockeyScore(winnerSide, true);
+  window.setTimeout(() => {
+    airHockeyScores = { left: 0, right: 0 };
+    updateAirHockeyScore();
+    resetAirHockeyPucks();
+    airHockeyRoundLocked = false;
+  }, 1700);
+}
+
+function resetAirHockeyPucks() {
+  const { puck, left, right } = airHockeyActors;
+  if (puck) {
+    puck.x = arenaW / 2;
+    puck.y = arenaH / 2;
+    puck.vx = 0;
+    puck.vy = 0;
+  }
+  if (left) {
+    left.x = arenaW * 0.18;
+    left.y = arenaH / 2;
+    left.vx = 0;
+    left.vy = 0;
+    clampAirHockeyMallet(left);
+  }
+  if (right) {
+    right.x = arenaW * 0.82;
+    right.y = arenaH / 2;
+    right.vx = 0;
+    right.vy = 0;
+    clampAirHockeyMallet(right);
+  }
+}
+
+function updateAirHockeyScore(lastScoredSide = null, showWinner = false) {
+  if (!airHockeyScoreEl) return;
+  const message = showWinner
+    ? `${lastScoredSide === 'left' ? 'Links' : 'Rechts'} gewinnt`
+    : 'Best of 3';
+  airHockeyScoreEl.innerHTML = `
+    <span class="air-hockey-score__side ${lastScoredSide === 'left' ? 'air-hockey-score__side--flash' : ''}">${airHockeyScores.left}</span>
+    <span class="air-hockey-score__meta">${message}</span>
+    <span class="air-hockey-score__side ${lastScoredSide === 'right' ? 'air-hockey-score__side--flash' : ''}">${airHockeyScores.right}</span>
+  `;
+}
+
+function showAirHockeyExitConfirm() {
+  if (airHockeyConfirmEl) return;
+  airHockeyConfirmEl = document.createElement('div');
+  airHockeyConfirmEl.className = 'air-hockey-confirm';
+  airHockeyConfirmEl.innerHTML = `
+    <div class="air-hockey-confirm__panel" role="dialog" aria-modal="true" aria-label="Air Hockey beenden">
+      <p>Air Hockey beenden?</p>
+      <div class="air-hockey-confirm__actions">
+        <button class="air-hockey-confirm__btn" type="button" data-action="cancel">Weiter</button>
+        <button class="air-hockey-confirm__btn air-hockey-confirm__btn--primary" type="button" data-action="exit">Beenden</button>
+      </div>
+    </div>
+  `;
+  airHockeyConfirmEl.addEventListener('pointerdown', (e) => {
+    e.stopPropagation();
+    const btn = e.target.closest('button[data-action]');
+    if (!btn) {
+      if (e.target === airHockeyConfirmEl) closeAirHockeyExitConfirm();
+      return;
+    }
+    playUiClick();
+    if (btn.dataset.action === 'exit') exitAirHockeyMode();
+    else closeAirHockeyExitConfirm();
+  });
+  document.body.appendChild(airHockeyConfirmEl);
+}
+
+function closeAirHockeyExitConfirm() {
+  airHockeyConfirmEl?.remove();
+  airHockeyConfirmEl = null;
+}
+
+function exitAirHockeyMode() {
+  closeAirHockeyExitConfirm();
+  airHockeyActive = false;
+  airHockeyTransitioning = false;
+  document.body.classList.remove('air-hockey-mode', 'air-hockey-transition');
+  stopAirHockeyMusic();
+  syncHubBackgroundMusic();
+  removeAirHockeyField();
+  airHockeyActors = { puck: null, left: null, right: null };
+
+  bubbles.forEach((bubble) => {
+    bubble.airHockeyRole = null;
+    bubble.r = BUBBLE_RADIUS;
+    bubble.hoverX = Math.cos(bubble.hoverPhase) * HOVER_AMPLITUDE;
+    bubble.hoverY = Math.sin(bubble.hoverPhase) * HOVER_AMPLITUDE;
+    bubble.el.classList.remove('bubble--air-hidden', 'bubble--air-puck', 'bubble--air-mallet', 'bubble--air-mallet-left', 'bubble--air-mallet-right');
+    bubble.el.style.width = `${bubble.r * 2}px`;
+    bubble.el.style.height = `${bubble.r * 2}px`;
+    bubble.x = clamp(bubble.x, bubble.r + SAFE_PADDING, arenaW - bubble.r - SAFE_PADDING);
+    bubble.y = clamp(bubble.y, bubble.r + SAFE_PADDING, arenaH - bubble.r - SAFE_PADDING);
+    bubble.vx *= 0.45;
+    bubble.vy *= 0.45;
+  });
+}
+
+function startAirHockeyMusic() {
+  if (audioMuted) return;
+  const src = window.TaurusAudio?.resolveAudioFile?.('hub', 'air_hockey_music');
+  if (!src) return;
+  if (!airHockeyMusicAudio || airHockeyMusicSrc !== src) {
+    if (airHockeyMusicAudio) airHockeyMusicAudio.pause();
+    airHockeyMusicAudio = new Audio(src);
+    airHockeyMusicAudio.loop = true;
+    airHockeyMusicAudio.volume = 0.64;
+    airHockeyMusicSrc = src;
+  }
+  airHockeyMusicAudio.play().catch(() => {});
+}
+
+function stopAirHockeyMusic() {
+  if (!airHockeyMusicAudio) return;
+  airHockeyMusicAudio.pause();
+  airHockeyMusicAudio.currentTime = 0;
+}
+
+function maybePlayAirHockeyPuckSound(impactSpeed = 0) {
+  if (audioMuted || impactSpeed < 2.8) return;
+  const src = window.TaurusAudio?.resolveAudioFile?.('hub', 'air_hockey_puck');
+  if (!src) return;
+  const now = performance.now();
+  if (now - lastAirHockeyPuckSound < AIR_HOCKEY_PUCK_SOUND_THROTTLE_MS) return;
+
+  if (!airHockeyPuckAudio || airHockeyPuckAudioSrc !== src) {
+    airHockeyPuckAudio = new Audio(src);
+    airHockeyPuckAudio.loop = false;
+    airHockeyPuckAudioSrc = src;
+  }
+
+  airHockeyPuckAudio.pause();
+  airHockeyPuckAudio.currentTime = 0;
+  airHockeyPuckAudio.volume = Math.min(0.9, 0.24 + impactSpeed / 38);
+  lastAirHockeyPuckSound = now;
+  airHockeyPuckAudio.play().catch(() => {});
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════

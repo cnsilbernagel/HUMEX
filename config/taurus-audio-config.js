@@ -26,6 +26,9 @@ window.TAURUS_AUDIO_CONFIG = {
       ui_click: 'click.mp3',
       bubble_tap: 'grab.mp3',
       bubble_collision: 'collision.mp3',
+      air_hockey_music: null,
+      air_hockey_puck: null,
+      air_hockey_goal: null,
     },
     'circle-master': {
       detail_voice: 'circle-master-voice.wav',

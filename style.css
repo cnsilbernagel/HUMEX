@@ -160,7 +160,7 @@ body.light-mode::before {
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--border);
-  transition: background 0.3s;
+  transition: background 0.3s, opacity 0.45s ease, transform 0.45s ease;
 }
 
 .hub-header__brand {
@@ -243,6 +243,7 @@ body.light-mode::before {
   overflow: hidden;
   z-index: 10;
   touch-action: none;
+  transition: top 0.55s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* ── Bubble ─────────────────────────────────────────────────────────────────── */
@@ -260,7 +261,7 @@ body.light-mode::before {
   will-change: transform;
   touch-action: none;
   -webkit-tap-highlight-color: transparent;
-  transition: box-shadow 0.2s;
+  transition: box-shadow 0.2s, width 0.55s cubic-bezier(0.22, 1, 0.36, 1), height 0.55s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.35s, background 0.35s;
   user-select: none;
   -webkit-user-select: none;
 }
@@ -284,6 +285,321 @@ body.light-mode::before {
 
 .bubble--pressed {
   box-shadow: 0 0 48px 8px var(--bubble-glow, rgba(91,108,249,0.5)) !important;
+}
+
+/* ── Air Hockey Easter Egg ─────────────────────────────────────────────────── */
+body.air-hockey-mode,
+body.air-hockey-transition {
+  background:
+    radial-gradient(ellipse 70% 56% at 50% 50%, rgba(20,184,166,0.12), transparent 64%),
+    var(--bg);
+}
+
+body.air-hockey-mode .hub-header,
+body.air-hockey-transition .hub-header {
+  opacity: 0;
+  transform: translateY(-100%);
+  pointer-events: none;
+}
+
+body.air-hockey-mode .bubble-arena,
+body.air-hockey-transition .bubble-arena {
+  top: 0;
+}
+
+.air-hockey-field {
+  position: absolute;
+  inset: clamp(24px, 2.4vw, 44px);
+  border-radius: 28px;
+  border: 2px solid rgba(238, 238, 255, 0.28);
+  background:
+    linear-gradient(90deg, rgba(91,108,249,0.10), transparent 28%, transparent 72%, rgba(20,184,166,0.10)),
+    rgba(255, 255, 255, 0.018);
+  box-shadow:
+    inset 0 0 38px rgba(91,108,249,0.12),
+    inset 0 0 80px rgba(20,184,166,0.08),
+    0 0 34px rgba(91,108,249,0.12);
+  opacity: 0;
+  transform: scale(0.985);
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+}
+
+.air-hockey-field::before,
+.air-hockey-field::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  width: clamp(18px, 2.2vw, 34px);
+  height: 36%;
+  border: 2px solid rgba(238, 238, 255, 0.35);
+  transform: translateY(-50%);
+  box-shadow: 0 0 24px rgba(238, 238, 255, 0.12);
+}
+
+.air-hockey-field::before {
+  left: -2px;
+  border-left: 0;
+  border-radius: 0 999px 999px 0;
+  background: linear-gradient(90deg, rgba(244,63,94,0.18), transparent);
+}
+
+.air-hockey-field::after {
+  right: -2px;
+  border-right: 0;
+  border-radius: 999px 0 0 999px;
+  background: linear-gradient(270deg, rgba(56,189,248,0.18), transparent);
+}
+
+.air-hockey-field--active,
+body.air-hockey-transition .air-hockey-field {
+  opacity: 1;
+  transform: scale(1);
+  transition: opacity 0.48s ease, transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.air-hockey-field__center-line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 2px;
+  background: linear-gradient(to bottom, transparent, rgba(238,238,255,0.62), transparent);
+  transform: translateX(-50%) scaleY(0);
+  transform-origin: top;
+}
+
+.air-hockey-field__center-circle {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(28vw, 28vh);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 2px solid rgba(238, 238, 255, 0.30);
+  transform: translate(-50%, -50%) scale(0.2);
+  opacity: 0;
+}
+
+.air-hockey-field__goal {
+  position: absolute;
+  top: 50%;
+  width: 4px;
+  height: 36%;
+  background: rgba(238, 238, 255, 0.82);
+  box-shadow: 0 0 16px rgba(238, 238, 255, 0.42);
+  transform: translateY(-50%) scaleY(0);
+}
+
+.air-hockey-field__goal--left { left: 0; }
+.air-hockey-field__goal--right { right: 0; }
+
+body.air-hockey-transition .air-hockey-field__center-line,
+.air-hockey-field--active .air-hockey-field__center-line {
+  transform: translateX(-50%) scaleY(1);
+  transition: transform 0.7s 0.12s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+body.air-hockey-transition .air-hockey-field__center-circle,
+.air-hockey-field--active .air-hockey-field__center-circle {
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1);
+  transition: opacity 0.35s 0.3s ease, transform 0.65s 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+body.air-hockey-transition .air-hockey-field__goal,
+.air-hockey-field--active .air-hockey-field__goal {
+  transform: translateY(-50%) scaleY(1);
+  transition: transform 0.62s 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.bubble--air-puck {
+  z-index: 2;
+  gap: 0;
+  cursor: default;
+  background:
+    radial-gradient(circle at 35% 28%, rgba(255,255,255,0.42), rgba(255,255,255,0.08) 24%, transparent 25%),
+    radial-gradient(circle at 50% 55%, rgba(255,255,255,0.16), rgba(91,108,249,0.16) 42%, rgba(13,13,26,0.92) 76%) !important;
+  border: 2px solid rgba(238,238,255,0.34) !important;
+  box-shadow:
+    0 0 26px rgba(91,108,249,0.22),
+    inset 0 0 18px rgba(255,255,255,0.08) !important;
+}
+
+.bubble--air-mallet {
+  z-index: 3;
+  gap: 0;
+  cursor: grab;
+  background:
+    radial-gradient(circle at 36% 28%, rgba(255,255,255,0.46), rgba(255,255,255,0.10) 22%, transparent 23%),
+    radial-gradient(circle at 50% 56%, rgba(238,238,255,0.18), rgba(13,13,26,0.92) 68%) !important;
+  border: 2px solid rgba(238,238,255,0.42) !important;
+  box-shadow:
+    0 0 30px rgba(91,108,249,0.26),
+    inset 0 0 20px rgba(255,255,255,0.10) !important;
+}
+
+.bubble--air-mallet-left {
+  box-shadow:
+    0 0 32px rgba(244,63,94,0.34),
+    inset 0 0 20px rgba(255,255,255,0.10) !important;
+}
+
+.bubble--air-mallet-right {
+  box-shadow:
+    0 0 32px rgba(56,189,248,0.34),
+    inset 0 0 20px rgba(255,255,255,0.10) !important;
+}
+
+.bubble--air-puck .bubble__icon,
+.bubble--air-mallet .bubble__icon,
+.bubble--air-puck .bubble__name {
+  display: none;
+}
+
+.bubble--air-mallet .bubble__name,
+.bubble--air-hidden {
+  display: none;
+}
+
+.air-hockey-score {
+  position: fixed;
+  top: clamp(18px, 2vw, 28px);
+  left: 50%;
+  z-index: 60;
+  transform: translateX(-50%);
+  display: inline-grid;
+  grid-template-columns: 70px minmax(110px, auto) 70px;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 14px;
+  border: 1px solid var(--card-border);
+  border-radius: 999px;
+  background: rgba(13, 13, 26, 0.68);
+  color: var(--text);
+  box-shadow: 0 14px 44px rgba(0,0,0,0.28);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+body.light-mode .air-hockey-score {
+  background: rgba(255,255,255,0.72);
+}
+
+.air-hockey-score__side {
+  display: grid;
+  place-items: center;
+  min-width: 56px;
+  height: 46px;
+  border-radius: 999px;
+  background: var(--btn-bg-active);
+  font-size: 1.5rem;
+  font-weight: 900;
+}
+
+.air-hockey-score__side:first-child {
+  color: #fb7185;
+}
+
+.air-hockey-score__side:last-child {
+  color: #38bdf8;
+}
+
+.air-hockey-score__side--flash {
+  animation: scoreFlash 0.72s ease;
+}
+
+.air-hockey-score__meta {
+  font-size: 0.76rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  text-align: center;
+  white-space: nowrap;
+}
+
+@keyframes scoreFlash {
+  0%, 100% { transform: scale(1); }
+  45% { transform: scale(1.18); background: rgba(238,238,255,0.22); }
+}
+
+.air-hockey-home {
+  position: fixed;
+  left: 50%;
+  bottom: clamp(18px, 2.2vw, 34px);
+  z-index: 70;
+  width: 62px;
+  height: 62px;
+  border-radius: 50%;
+  border: 1px solid var(--card-border);
+  background: rgba(13, 13, 26, 0.72);
+  color: var(--text);
+  display: grid;
+  place-items: center;
+  transform: translateX(-50%);
+  box-shadow: 0 16px 48px rgba(0,0,0,0.34);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+body.light-mode .air-hockey-home {
+  background: rgba(255,255,255,0.78);
+}
+
+.air-hockey-home:active {
+  transform: translateX(-50%) scale(0.94);
+}
+
+.air-hockey-confirm {
+  position: fixed;
+  inset: 0;
+  z-index: 230;
+  display: grid;
+  place-items: center;
+  background: rgba(8,8,20,0.58);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.air-hockey-confirm__panel {
+  width: min(90vw, 340px);
+  padding: 22px;
+  border-radius: 20px;
+  border: 1px solid var(--card-border);
+  background: var(--surface);
+  box-shadow: var(--panel-shadow);
+}
+
+.air-hockey-confirm__panel p {
+  color: var(--text);
+  font-size: 1.08rem;
+  font-weight: 800;
+  text-align: center;
+  margin-bottom: 18px;
+}
+
+.air-hockey-confirm__actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.air-hockey-confirm__btn {
+  min-height: 46px;
+  border: 1px solid var(--card-border);
+  border-radius: 999px;
+  background: var(--btn-bg);
+  color: var(--text);
+  font-family: var(--font);
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.air-hockey-confirm__btn--primary {
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  color: #fff;
 }
 
 /* ── Settings overlay ───────────────────────────────────────────────────────── */
