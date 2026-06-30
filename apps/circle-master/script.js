@@ -694,29 +694,35 @@ function qualityColor(score) {
 function analyzeShapeMetrics(points) {
   const clean = normalizeDrawingPoints(points);
   if (clean.length < MIN_POINTS) return null;
+  const smoothed = smoothClosedPath(clean, 2);
+  const measurementPoints = smoothed.length >= MIN_POINTS ? smoothed : clean;
 
-  const fit = fitCircleToPoints(clean);
+  const fit = fitCircleToPoints(measurementPoints);
   if (!fit || fit.r < MIN_RADIUS_CSS) return null;
 
-  const radii = clean.map((p) => Math.hypot(p.x - fit.cx, p.y - fit.cy));
+  const radii = measurementPoints.map((p) => Math.hypot(p.x - fit.cx, p.y - fit.cy));
   const avgR = radii.reduce((s, r) => s + r, 0) / radii.length;
   const deviations = radii.map((r) => Math.abs(r - avgR));
+  const normalizedDeviations = deviations.map((d) => d / avgR);
   const stdR = Math.sqrt(deviations.reduce((s, d) => s + d * d, 0) / deviations.length);
   const sortedDeviations = [...deviations].sort((a, b) => a - b);
   const p95Deviation = sortedDeviations[Math.min(sortedDeviations.length - 1, Math.floor(sortedDeviations.length * 0.95))];
+  const outlierRatio = normalizedDeviations.filter((d) => d > 0.24).length / normalizedDeviations.length;
+  const severeOutlierRatio = normalizedDeviations.filter((d) => d > 0.38).length / normalizedDeviations.length;
+  const longestOutlierRunRatio = longestRunRatio(normalizedDeviations, (d) => d > 0.24);
 
-  const first = clean[0];
-  const last = clean[clean.length - 1];
+  const first = measurementPoints[0];
+  const last = measurementPoints[measurementPoints.length - 1];
   const closureGap = Math.hypot(first.x - last.x, first.y - last.y);
   if (closureGap > avgR * MAX_CLOSURE_R) return null;
 
-  const { area, perimeter } = pathAreaAndPerimeter(clean, closureGap);
+  const { area, perimeter } = pathAreaAndPerimeter(measurementPoints, closureGap);
   const roundnessScore = perimeter > 0 ? clamp((4 * Math.PI * area) / (perimeter * perimeter), 0, 1) : 0;
-  const angles = clean.map((p) => Math.atan2(p.y - fit.cy, p.x - fit.cx));
+  const angles = measurementPoints.map((p) => Math.atan2(p.y - fit.cy, p.x - fit.cx));
   const coverageScore = angularCoverageScore(angles);
-  const windingScore = windingTurns(clean, fit.cx, fit.cy);
-  const xs = clean.map((p) => p.x);
-  const ys = clean.map((p) => p.y);
+  const windingScore = windingTurns(measurementPoints, fit.cx, fit.cy);
+  const xs = measurementPoints.map((p) => p.x);
+  const ys = measurementPoints.map((p) => p.y);
   const bw = Math.max(...xs) - Math.min(...xs);
   const bh = Math.max(...ys) - Math.min(...ys);
   const aspectScore = bw > 0 && bh > 0 ? Math.min(bw, bh) / Math.max(bw, bh) : 0;
@@ -731,6 +737,10 @@ function analyzeShapeMetrics(points) {
     p95Deviation,
     radialDeviation: stdR / avgR,
     p95RadialDeviation: p95Deviation / avgR,
+    maxRadialDeviation: Math.max(...normalizedDeviations),
+    outlierRatio,
+    severeOutlierRatio,
+    longestOutlierRunRatio,
     closureGap,
     closureRatio: closureGap / avgR,
     roundnessScore,
@@ -747,40 +757,54 @@ function analyzeCircle(points) {
 
   if (m.coverageScore < 0.55 || m.windingScore < 0.55) return null;
 
-  const radialScore = clamp(1 - m.radialDeviation / 0.18, 0, 1);
-  const p95Score = clamp(1 - m.p95RadialDeviation / 0.36, 0, 1);
-  const roundnessScore = clamp((m.roundnessScore - 0.60) / 0.36, 0, 1);
-  const aspectScore = clamp((m.aspectScore - 0.64) / 0.36, 0, 1);
+  const radialScore = clamp(1 - m.radialDeviation / 0.24, 0, 1);
+  const p95Score = clamp(1 - m.p95RadialDeviation / 0.46, 0, 1);
+  const roundnessScore = clamp((m.roundnessScore - 0.52) / 0.43, 0, 1);
+  const aspectScore = clamp((m.aspectScore - 0.56) / 0.44, 0, 1);
   const coverageScore = clamp((m.coverageScore - 0.55) / 0.45, 0, 1);
   const windingScore = clamp(1 - Math.abs(1 - m.windingScore) / 0.42, 0, 1);
-  const closureScore = clamp(1 - m.closureRatio / 0.62, 0, 1);
+  const closureScore = clamp(1 - m.closureRatio / 0.78, 0, 1);
+  const adherenceScore = clamp(1 - m.outlierRatio / 0.22, 0, 1);
+  const outlierRunScore = clamp(1 - m.longestOutlierRunRatio / 0.18, 0, 1);
 
   const raw =
-    radialScore * 0.40 +
-    p95Score * 0.14 +
-    roundnessScore * 0.20 +
-    aspectScore * 0.10 +
+    radialScore * 0.30 +
+    p95Score * 0.13 +
+    roundnessScore * 0.15 +
+    aspectScore * 0.12 +
+    adherenceScore * 0.11 +
+    outlierRunScore * 0.07 +
     coverageScore * 0.07 +
-    windingScore * 0.06 +
-    closureScore * 0.03;
+    windingScore * 0.03 +
+    closureScore * 0.05;
 
   const uncapped = Math.round(clamp(raw, 0, 1) * 100);
   let cap = 100;
-  if (m.simplifiedVertices <= 4) cap = Math.min(cap, 8);
-  else if (m.simplifiedVertices <= 5 && m.roundnessScore < 0.88) cap = Math.min(cap, 18);
-  else if (m.simplifiedVertices <= 6 && m.roundnessScore < 0.86) cap = Math.min(cap, 30);
+  if (m.simplifiedVertices <= 4) cap = Math.min(cap, 10);
+  else if (m.simplifiedVertices <= 5) cap = Math.min(cap, 25);
+  else if (m.simplifiedVertices <= 6) cap = Math.min(cap, 45);
 
-  if (m.roundnessScore < 0.62) cap = Math.min(cap, 10);
-  else if (m.roundnessScore < 0.72) cap = Math.min(cap, 24);
-  else if (m.roundnessScore < 0.80) cap = Math.min(cap, 44);
+  if (m.roundnessScore < 0.45) cap = Math.min(cap, 18);
+  else if (m.roundnessScore < 0.58) cap = Math.min(cap, 32);
+  else if (m.roundnessScore < 0.70) cap = Math.min(cap, 58);
 
-  if (m.radialDeviation > 0.32) cap = Math.min(cap, 8);
-  else if (m.radialDeviation > 0.25) cap = Math.min(cap, 20);
-  else if (m.radialDeviation > 0.19) cap = Math.min(cap, 42);
+  if (m.radialDeviation > 0.36) cap = Math.min(cap, 15);
+  else if (m.radialDeviation > 0.29) cap = Math.min(cap, 35);
+  else if (m.radialDeviation > 0.23) cap = Math.min(cap, 62);
 
-  if (m.closureRatio > 0.95) cap = Math.min(cap, 38);
-  else if (m.closureRatio > 0.62) cap = Math.min(cap, 68);
-  if (m.aspectScore < 0.58) cap = Math.min(cap, 18);
+  if (m.longestOutlierRunRatio > 0.28) cap = Math.min(cap, 28);
+  else if (m.longestOutlierRunRatio > 0.20) cap = Math.min(cap, 42);
+  else if (m.longestOutlierRunRatio > 0.13) cap = Math.min(cap, 62);
+  if (m.severeOutlierRatio > 0.10) cap = Math.min(cap, 30);
+  else if (m.severeOutlierRatio > 0.04) cap = Math.min(cap, 48);
+  if (m.outlierRatio > 0.25) cap = Math.min(cap, 40);
+  else if (m.outlierRatio > 0.16) cap = Math.min(cap, 58);
+  if (m.maxRadialDeviation > 0.62) cap = Math.min(cap, 48);
+
+  if (m.closureRatio > 1.05) cap = Math.min(cap, 42);
+  else if (m.closureRatio > 0.72) cap = Math.min(cap, 74);
+  if (m.aspectScore < 0.50) cap = Math.min(cap, 35);
+  else if (m.aspectScore < 0.62) cap = Math.min(cap, 72);
 
   return Math.min(uncapped, cap);
 }
@@ -796,6 +820,37 @@ function normalizeDrawingPoints(points) {
     }
   });
   return clean;
+}
+
+function smoothClosedPath(points, iterations = 1) {
+  if (points.length < 5) return points;
+  let smoothed = points.map((p) => ({ x: p.x, y: p.y }));
+  for (let iter = 0; iter < iterations; iter++) {
+    smoothed = smoothed.map((point, idx) => {
+      const prev = smoothed[(idx - 1 + smoothed.length) % smoothed.length];
+      const next = smoothed[(idx + 1) % smoothed.length];
+      return {
+        x: point.x * 0.5 + (prev.x + next.x) * 0.25,
+        y: point.y * 0.5 + (prev.y + next.y) * 0.25,
+      };
+    });
+  }
+  return smoothed;
+}
+
+function longestRunRatio(values, predicate) {
+  if (!values.length) return 0;
+  let longest = 0;
+  let current = 0;
+  values.forEach((value) => {
+    if (predicate(value)) {
+      current += 1;
+      longest = Math.max(longest, current);
+    } else {
+      current = 0;
+    }
+  });
+  return longest / values.length;
 }
 
 function fitCircleToPoints(points) {
