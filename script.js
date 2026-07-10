@@ -190,7 +190,11 @@ let recentBubbleImpacts = [];
 const bubbles = [];
 
 /* ── DOM refs ────────────────────────────────────────────────────────────── */
+const bootScreen     = document.getElementById('bootScreen');
 const arena          = document.getElementById('bubbleArena');
+const infoBtn        = document.getElementById('infoBtn');
+const infoOverlay    = document.getElementById('infoOverlay');
+const infoClose      = document.getElementById('infoClose');
 const settingsBtn    = document.getElementById('settingsBtn');
 const settingsOverlay = document.getElementById('settingsOverlay');
 const settingsClose  = document.getElementById('settingsClose');
@@ -233,12 +237,14 @@ const settingsCloseX = document.getElementById('settingsCloseX');
 ═══════════════════════════════════════════════════════════════════════════ */
 
 document.addEventListener('DOMContentLoaded', () => {
+  bindBootScreen();
   loadSettings();
   applyEdgeLight();
   loadTheme();
   measureArena();
   createBubbles();
   bindSettings();
+  bindInfo();
   bindDetail();
   bindTheme();
   bindGlobalAudioStart();
@@ -246,6 +252,17 @@ document.addEventListener('DOMContentLoaded', () => {
 
   window.addEventListener('resize', onResize);
 });
+
+function bindBootScreen() {
+  if (!bootScreen) return;
+
+  window.setTimeout(() => {
+    bootScreen.classList.add('is-finished');
+    window.setTimeout(() => {
+      bootScreen.remove();
+    }, 900);
+  }, 7000);
+}
 
 /* ── Arena measurement ───────────────────────────────────────────────────── */
 function measureArena() {
@@ -1067,6 +1084,34 @@ function getAppInfo(app) {
     desc: typeof info.desc === 'string' && info.desc.trim() ? info.desc : app.desc,
     tips: Array.isArray(info.tips) ? info.tips.filter((tip) => typeof tip === 'string' && tip.trim()) : [],
   };
+}
+
+function showInfo() {
+  playUiClick();
+  infoOverlay?.removeAttribute('hidden');
+}
+
+function hideInfo() {
+  infoOverlay?.setAttribute('hidden', '');
+}
+
+function bindInfo() {
+  if (!infoBtn || !infoOverlay) return;
+
+  infoBtn.addEventListener('pointerdown', (e) => {
+    e.stopPropagation();
+    showInfo();
+  });
+
+  infoClose?.addEventListener('pointerdown', (e) => {
+    e.stopPropagation();
+    playUiClick();
+    hideInfo();
+  });
+
+  infoOverlay.addEventListener('pointerdown', (e) => {
+    if (e.target === infoOverlay) hideInfo();
+  });
 }
 
 function renderDetailTips(tips) {

@@ -3,26 +3,174 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
-  <title>TAURUS – App Hub</title>
+  <title>HUMEX – App Hub</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230d0d1a'/%3E%3Cpath d='M32 8 54 21v22L32 56 10 43V21Z' fill='none' stroke='%235b6cf9' stroke-width='5'/%3E%3Ccircle cx='32' cy='32' r='9' fill='%23b06af9'/%3E%3C/svg%3E" />
   <link rel="stylesheet" href="style.css" />
   <link rel="stylesheet" href="./shared/taurus-runtime.css" />
 </head>
 <body>
+  <section class="boot-screen" id="bootScreen" aria-label="HUMEX wird gestartet">
+    <div class="boot-stage">
+      <svg viewBox="0 0 1600 900" role="img" aria-label="HUMEX Logoanimation">
+        <defs>
+          <linearGradient id="bootLetterGradient" x1="120" y1="0" x2="1480" y2="0" gradientUnits="userSpaceOnUse">
+            <stop offset="0" stop-color="#ff9bea"/>
+            <stop offset=".34" stop-color="#8c55ff"/>
+            <stop offset=".70" stop-color="#435dff"/>
+            <stop offset="1" stop-color="#36d8ff"/>
+          </linearGradient>
+
+          <linearGradient id="bootOrbitGradientA" x1="470" y1="150" x2="1130" y2="750" gradientUnits="userSpaceOnUse">
+            <stop offset="0" stop-color="#e44cff"/>
+            <stop offset=".5" stop-color="#6a4dff"/>
+            <stop offset="1" stop-color="#16d6ff"/>
+          </linearGradient>
+
+          <linearGradient id="bootOrbitGradientB" x1="1130" y1="150" x2="470" y2="750" gradientUnits="userSpaceOnUse">
+            <stop offset="0" stop-color="#315cff"/>
+            <stop offset=".55" stop-color="#762dff"/>
+            <stop offset="1" stop-color="#e053ff"/>
+          </linearGradient>
+
+          <filter id="bootLogoGlow" x="-80%" y="-80%" width="260%" height="260%">
+            <feGaussianBlur stdDeviation="7" result="blur"/>
+            <feMerge>
+              <feMergeNode in="blur"/>
+              <feMergeNode in="blur"/>
+              <feMergeNode in="SourceGraphic"/>
+            </feMerge>
+          </filter>
+
+          <filter id="bootSoftGlow" x="-80%" y="-80%" width="260%" height="260%">
+            <feGaussianBlur stdDeviation="5" result="blur"/>
+            <feMerge>
+              <feMergeNode in="blur"/>
+              <feMergeNode in="SourceGraphic"/>
+            </feMerge>
+          </filter>
+
+          <filter id="bootNodeGlow" x="-150%" y="-150%" width="400%" height="400%">
+            <feGaussianBlur stdDeviation="8" result="blur"/>
+            <feMerge>
+              <feMergeNode in="blur"/>
+              <feMergeNode in="blur"/>
+              <feMergeNode in="SourceGraphic"/>
+            </feMerge>
+          </filter>
+
+          <radialGradient id="bootFlareGradient">
+            <stop offset="0" stop-color="white" stop-opacity=".95"/>
+            <stop offset=".18" stop-color="#9cdcff" stop-opacity=".55"/>
+            <stop offset="1" stop-color="#6e35ff" stop-opacity="0"/>
+          </radialGradient>
+        </defs>
+
+        <g class="boot-orbit">
+          <path class="boot-arc boot-a1" stroke="url(#bootOrbitGradientA)" d="M 492 322 A 350 350 0 0 1 735 120" />
+          <path class="boot-arc boot-a2" stroke="url(#bootOrbitGradientB)" d="M 816 102 A 350 350 0 0 1 1120 330" />
+          <circle class="boot-node boot-n1" cx="770" cy="105" r="13" fill="none" stroke="#d54cff" stroke-width="4"/>
+          <circle class="boot-node boot-n2" cx="1075" cy="215" r="9" fill="#ececff"/>
+        </g>
+
+        <g class="boot-orbit boot-counter">
+          <path class="boot-arc boot-a3" stroke="url(#bootOrbitGradientB)" d="M 488 615 A 350 350 0 0 0 800 800" />
+          <path class="boot-arc boot-a4" stroke="url(#bootOrbitGradientA)" d="M 865 790 A 350 350 0 0 0 1115 615" />
+          <circle class="boot-node boot-n3" cx="565" cy="680" r="9" fill="#7058ff"/>
+          <circle class="boot-node boot-n4" cx="855" cy="790" r="13" fill="none" stroke="#20d8ff" stroke-width="4"/>
+        </g>
+
+        <g aria-label="HUMEX">
+          <g class="boot-letter boot-l1 boot-letter-stroke">
+            <path d="M 118 405 L 118 525" />
+            <path d="M 284 405 L 284 525" />
+            <path d="M 158 466 L 244 466" />
+          </g>
+          <g class="boot-letter boot-l2 boot-letter-stroke">
+            <path d="M 420 405 L 420 484 Q 420 525 462 525 L 556 525 Q 598 525 598 484 L 598 405" />
+          </g>
+          <g class="boot-letter boot-l3 boot-letter-stroke">
+            <path d="M 724 525 L 724 405" />
+            <path d="M 724 405 L 812 468" />
+            <path d="M 844 468 L 932 405" />
+            <path d="M 932 405 L 932 525" />
+          </g>
+          <g class="boot-letter boot-l4 boot-letter-stroke">
+            <path d="M 1055 405 L 1214 405" />
+            <path d="M 1055 466 L 1186 466" />
+            <path d="M 1055 525 L 1214 525" />
+          </g>
+          <g class="boot-letter boot-l5 boot-letter-stroke">
+            <path d="M 1345 405 L 1410 458" />
+            <path d="M 1438 475 L 1503 525" />
+            <path d="M 1503 405 L 1438 458" />
+            <path d="M 1410 475 L 1345 525" />
+          </g>
+        </g>
+
+        <ellipse class="boot-flare" cx="800" cy="465" rx="390" ry="120" fill="url(#bootFlareGradient)"/>
+      </svg>
+
+      <div class="boot-progress" aria-hidden="true">
+        <div class="boot-progress__track"><div class="boot-progress__bar"></div></div>
+      </div>
+    </div>
+  </section>
 
   <!-- ── Header branding ─────────────────────────────────────────────────── -->
   <header class="hub-header">
     <div class="hub-header__brand">
-      <span class="hub-header__logo" aria-hidden="true">
-        <svg viewBox="0 0 64 64" width="44" height="44">
-          <path d="M32 6 55 19.5v25L32 58 9 44.5v-25Z" fill="none" stroke="currentColor" stroke-width="4.5" />
-          <path d="M22 24h20M32 24v24" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" />
-          <circle cx="32" cy="32" r="8" fill="currentColor" opacity="0.55" />
-        </svg>
-      </span>
-      <h1 class="hub-header__title">TAURUS</h1>
+      <svg class="hub-header__wordmark" viewBox="80 318 1460 300" role="img" aria-label="HUMEX">
+        <defs>
+          <linearGradient id="headerHumexGradient" x1="120" y1="0" x2="1480" y2="0" gradientUnits="userSpaceOnUse">
+            <stop offset="0" stop-color="#ff9bea"/>
+            <stop offset=".34" stop-color="#8c55ff"/>
+            <stop offset=".70" stop-color="#435dff"/>
+            <stop offset="1" stop-color="#36d8ff"/>
+          </linearGradient>
+          <linearGradient id="headerOrbitGradientA" x1="470" y1="150" x2="1130" y2="750" gradientUnits="userSpaceOnUse">
+            <stop offset="0" stop-color="#e44cff"/>
+            <stop offset=".5" stop-color="#6a4dff"/>
+            <stop offset="1" stop-color="#16d6ff"/>
+          </linearGradient>
+          <linearGradient id="headerOrbitGradientB" x1="1130" y1="150" x2="470" y2="750" gradientUnits="userSpaceOnUse">
+            <stop offset="0" stop-color="#315cff"/>
+            <stop offset=".55" stop-color="#762dff"/>
+            <stop offset="1" stop-color="#e053ff"/>
+          </linearGradient>
+          <filter id="headerHumexGlow" x="-80%" y="-80%" width="260%" height="260%">
+            <feGaussianBlur stdDeviation="7" result="blur"/>
+            <feMerge>
+              <feMergeNode in="blur"/>
+              <feMergeNode in="SourceGraphic"/>
+            </feMerge>
+          </filter>
+        </defs>
+        <g class="hub-header__wordmark-orbits" aria-hidden="true">
+          <path d="M 492 322 A 350 350 0 0 1 735 120" fill="none" stroke="url(#headerOrbitGradientA)" stroke-width="7" stroke-linecap="round"/>
+          <path d="M 816 102 A 350 350 0 0 1 1120 330" fill="none" stroke="url(#headerOrbitGradientB)" stroke-width="7" stroke-linecap="round"/>
+          <path d="M 488 615 A 350 350 0 0 0 800 800" fill="none" stroke="url(#headerOrbitGradientB)" stroke-width="7" stroke-linecap="round"/>
+          <path d="M 865 790 A 350 350 0 0 0 1115 615" fill="none" stroke="url(#headerOrbitGradientA)" stroke-width="7" stroke-linecap="round"/>
+        </g>
+        <g class="hub-header__wordmark-text">
+          <path d="M 118 405 L 118 525 M 284 405 L 284 525 M 158 466 L 244 466" />
+          <path d="M 420 405 L 420 484 Q 420 525 462 525 L 556 525 Q 598 525 598 484 L 598 405" />
+          <path d="M 724 525 L 724 405 M 724 405 L 812 468 M 844 468 L 932 405 M 932 405 L 932 525" />
+          <path d="M 1055 405 L 1214 405 M 1055 466 L 1186 466 M 1055 525 L 1214 525" />
+          <path d="M 1345 405 L 1410 458 M 1438 475 L 1503 525 M 1503 405 L 1438 458 M 1410 475 L 1345 525" />
+        </g>
+      </svg>
     </div>
     <div class="hub-header__actions">
+      <!-- Info -->
+      <button class="hub-header__icon-btn" id="infoBtn" aria-label="Projektinformation öffnen">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none"
+             stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"
+             width="21" height="21" aria-hidden="true">
+          <circle cx="12" cy="12" r="9"/>
+          <path d="M12 10v6"/>
+          <path d="M12 7h.01"/>
+        </svg>
+      </button>
       <!-- Theme toggle -->
       <button class="hub-header__icon-btn" id="themeBtn" aria-label="Hellmodus aktivieren">
         <!-- Sun icon (shown in dark mode → click to switch to light) -->
@@ -69,6 +217,25 @@
 
   <!-- ── Bubble arena (physics canvas) ───────────────────────────────────── -->
   <div class="bubble-arena" id="bubbleArena" touch-action="none"></div>
+
+  <!-- ── Project info popup ──────────────────────────────────────────────── -->
+  <div class="info-overlay" id="infoOverlay" hidden>
+    <div class="info-panel" role="dialog" aria-modal="true" aria-labelledby="infoTitle">
+      <button class="info-panel__close" id="infoClose" type="button" aria-label="Info schließen">✕</button>
+      <h2 class="info-panel__title" id="infoTitle">Über HUMEX</h2>
+      <p class="info-panel__text">
+        Dieses Projekt stammt von vier Studierenden der Hochschule Aalen aus dem Studiengang User Experience.
+        Es entstand im 6. Semester als interaktive Anwendung für gemeinsames Entdecken, Ausprobieren und Spielen.
+      </p>
+      <p class="info-panel__greeting">Liebe Grüße vom HUMEX-Team.</p>
+      <div class="info-people" aria-label="Projektteam">
+        <div class="info-person"><span class="info-person__photo">Bild</span><span>Name 1</span></div>
+        <div class="info-person"><span class="info-person__photo">Bild</span><span>Name 2</span></div>
+        <div class="info-person"><span class="info-person__photo">Bild</span><span>Name 3</span></div>
+        <div class="info-person"><span class="info-person__photo">Bild</span><span>Name 4</span></div>
+      </div>
+    </div>
+  </div>
 
   <!-- ── Settings panel ──────────────────────────────────────────────────── -->
   <div class="settings-overlay" id="settingsOverlay" hidden>
