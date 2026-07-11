@@ -12,6 +12,7 @@
   const INTRO_MUSIC_RESTORE_FADE_MS = 900;
   const INTRO_SKIP_DELAY_MS = 1500;
   const NAV_TRANSITION_DURATION_MS = 650;
+  const HOME_BOOT_MODE_KEY = 'humex_home_boot_mode';
   const VALID_PLAYER_COUNTS = [2, 3, 4];
   const DEFAULT_PLAYER_COUNT = 4;
   const runtimeScriptSrc = document.currentScript?.src || '';
@@ -363,6 +364,9 @@
       if (!confirmedTarget) return;
       targetHref = confirmedTarget;
     }
+    if (opts.homeReturn) {
+      sessionStorage.setItem(HOME_BOOT_MODE_KEY, 'quick');
+    }
     createNavigationFadeOverlay();
     if (opts.fadeAppMusic !== false) fadeAppMusicTo(0, NAV_TRANSITION_DURATION_MS);
     setTimeout(() => {
@@ -416,7 +420,10 @@
       event.preventDefault();
       event.stopPropagation();
       link.__taurusNavigationStartedAt = Date.now();
-      navigateWithTransition(link.href, { confirmHome: link.dataset.taurusConfirmHome === '1' });
+      navigateWithTransition(link.href, {
+        confirmHome: link.dataset.taurusConfirmHome === '1',
+        homeReturn: true,
+      });
     };
 
     document.addEventListener('pointerdown', handleNavigation, true);

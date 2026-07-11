@@ -126,6 +126,9 @@ const LAUNCH_FADE_DURATION_MS = 3000;
 const BUBBLE_COLLISION_SOUND_THROTTLE_MS = 420;
 const BUBBLE_COLLISION_SOUND_MIN_SPEED = 3.2;
 const HUB_MUSIC_VOLUME = 0.42;
+const HOME_BOOT_MODE_KEY = 'humex_home_boot_mode';
+const FULL_BOOT_DURATION_MS = 7000;
+const QUICK_BOOT_DURATION_MS = 3000;
 const AIR_HOCKEY_THROW_WINDOW_MS = 4500;
 const AIR_HOCKEY_THROW_MIN_SPEED = 13.5;
 const AIR_HOCKEY_IMPACT_MIN_SPEED = 8.5;
@@ -255,13 +258,19 @@ document.addEventListener('DOMContentLoaded', () => {
 
 function bindBootScreen() {
   if (!bootScreen) return;
+  const isQuickBoot = sessionStorage.getItem(HOME_BOOT_MODE_KEY) === 'quick';
+  sessionStorage.removeItem(HOME_BOOT_MODE_KEY);
+
+  if (isQuickBoot) {
+    bootScreen.classList.add('boot-screen--quick');
+  }
 
   window.setTimeout(() => {
     bootScreen.classList.add('is-finished');
     window.setTimeout(() => {
       bootScreen.remove();
     }, 900);
-  }, 7000);
+  }, isQuickBoot ? QUICK_BOOT_DURATION_MS : FULL_BOOT_DURATION_MS);
 }
 
 /* ── Arena measurement ───────────────────────────────────────────────────── */
