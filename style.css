@@ -403,6 +403,10 @@ body.edge-light-disabled::after {
   display: none;
 }
 
+body:not(.edge-light-disabled) {
+  --header-h: 84px;
+}
+
 @keyframes edgeLightFlow {
   from { background-position: 0% 50%; }
   to { background-position: 0% 50%; }
@@ -466,11 +470,6 @@ body.light-mode::before {
   height: 54px;
   overflow: visible;
   filter: drop-shadow(0 0 14px rgba(91,108,249,0.34));
-}
-
-.hub-header__wordmark-orbits {
-  opacity: 0.42;
-  filter: drop-shadow(0 0 10px rgba(91,108,249,0.34));
 }
 
 .hub-header__wordmark-text {
@@ -1355,16 +1354,7 @@ body.light-mode .air-hockey-home {
   color: var(--text);
 }
 
-.admin-app-row--feature {
-  border-color: rgba(91,108,249,0.36);
-  background: rgba(91,108,249,0.12);
-}
-
 .admin-app-toggle {
-  min-width: 90px;
-}
-
-.admin-detail-voice-toggle {
   min-width: 90px;
 }
 

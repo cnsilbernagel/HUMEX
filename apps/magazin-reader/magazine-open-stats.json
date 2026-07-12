@@ -1,28 +1,45 @@
 {
-  "version": 1,
+  "version": 2,
   "storageKey": "taurus_magazine_open_stats_v1",
-  "note": "Die Live-Zaehler werden im Browser dauerhaft unter diesem storageKey gespeichert. In der App koennen sie ueber window.TaurusMagazineStats.export() als JSON ausgelesen werden.",
+  "logStorageKey": "taurus_magazine_reading_log_v1",
+  "logEndpoint": "magazine-reading-log.jsonl",
+  "note": "Die Live-Werte werden im Browser dauerhaft gespeichert. Export: window.TaurusMagazineStats.export() fuer Summen und window.TaurusMagazineStats.exportLog() fuer JSONL-Events. Direkte Dateischreibung in dieses Projekt erfordert einen lokalen POST-Collector fuer magazine-reading-log.jsonl.",
   "magazines": {
     "get-it-magazin-2023.pdf": {
       "title": "Get it Magazin 2023",
       "year": 2023,
       "file": "get-it-magazin-2023.pdf",
       "opens": 0,
-      "lastOpenedAt": null
+      "completedReads": 0,
+      "totalReadSeconds": 0,
+      "averageReadSeconds": 0,
+      "lastReadSeconds": null,
+      "lastOpenedAt": null,
+      "lastClosedAt": null
     },
     "get-it-magazin-2024.pdf": {
       "title": "Get it Magazin 2024",
       "year": 2024,
       "file": "get-it-magazin-2024.pdf",
       "opens": 0,
-      "lastOpenedAt": null
+      "completedReads": 0,
+      "totalReadSeconds": 0,
+      "averageReadSeconds": 0,
+      "lastReadSeconds": null,
+      "lastOpenedAt": null,
+      "lastClosedAt": null
     },
     "get-it-magazin-2025.pdf": {
       "title": "Get it Magazin 2025",
       "year": 2025,
       "file": "get-it-magazin-2025.pdf",
       "opens": 0,
-      "lastOpenedAt": null
+      "completedReads": 0,
+      "totalReadSeconds": 0,
+      "averageReadSeconds": 0,
+      "lastReadSeconds": null,
+      "lastOpenedAt": null,
+      "lastClosedAt": null
     }
   }
 }

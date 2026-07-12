@@ -32,6 +32,8 @@ if (typeof pdfjsLib !== 'undefined') {
 const CATALOG_URL   = 'magazines/catalog.json';
 const TOUCH_BLOCK   = 600; /* ms to suppress synthetic click after pointerdown */
 const MAG_STATS_STORAGE_KEY = 'taurus_magazine_open_stats_v1';
+const MAG_STATS_LOG_STORAGE_KEY = 'taurus_magazine_reading_log_v1';
+const MAG_STATS_LOG_ENDPOINT = 'magazine-reading-log.jsonl';
 
 /*
  * PDF.js renders into bitmap canvases. On the eyefactive TAURUS the browser
@@ -76,6 +78,7 @@ const zones = {};
     pageFlip:       null,
     renderedPages: new Set(),
     pageRenderSerials: new Map(),
+    readingSession: null,
   };
 });
 function getMagazineReaderCount() {
@@ -267,22 +270,72 @@ async function renderPdfSliceToCanvas(page, slice, canvas, cssW, cssH, shouldApp
   return true;
 }
 
-/**
- * Attach a tap handler that fires immediately on pointerdown (touch/pen)
- * and falls back to click for mouse/keyboard, suppressing double-fire.
- */
 function onTap(el, handler) {
-  let pending = false;
+  const starts = new Map();
+  let suppressClickUntil = 0;
+
   el.addEventListener('pointerdown', (e) => {
     if (e.pointerType !== 'touch' && e.pointerType !== 'pen') return;
-    pending = true;
+    starts.set(e.pointerId, {
+      x: e.clientX,
+      y: e.clientY,
+    });
+  }, { passive: true });
+
+  el.addEventListener('pointerup', (e) => {
+    if (e.pointerType !== 'touch' && e.pointerType !== 'pen') return;
+    const start = starts.get(e.pointerId);
+    if (!start) return;
+    starts.delete(e.pointerId);
+
+    const moved = Math.hypot(e.clientX - start.x, e.clientY - start.y);
+    if (moved > 12) return;
+
+    suppressClickUntil = Date.now() + TOUCH_BLOCK;
     handler(e);
-    setTimeout(() => { pending = false; }, TOUCH_BLOCK);
   });
+
+  el.addEventListener('pointercancel', (e) => {
+    starts.delete(e.pointerId);
+  });
+
   el.addEventListener('click', (e) => {
-    if (pending) { pending = false; return; }
+    if (Date.now() < suppressClickUntil) return;
     handler(e);
   });
+}
+
+function wireLibraryScroll(zoneNum) {
+  const body = document.getElementById(`lib-body-${zoneNum}`);
+  if (!body || body.dataset.scrollWired === '1') return;
+  body.dataset.scrollWired = '1';
+
+  const starts = new Map();
+  const isRotatedZone = zoneNum >= 3;
+
+  body.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'touch' && e.pointerType !== 'pen') return;
+    starts.set(e.pointerId, {
+      y: e.clientY,
+      scrollTop: body.scrollTop,
+    });
+  }, { passive: true });
+
+  body.addEventListener('pointermove', (e) => {
+    const start = starts.get(e.pointerId);
+    if (!start) return;
+
+    const dy = e.clientY - start.y;
+    if (Math.abs(dy) < 4) return;
+
+    e.preventDefault();
+    body.scrollTop = start.scrollTop + (isRotatedZone ? dy : -dy);
+  }, { passive: false });
+
+  const clear = (e) => starts.delete(e.pointerId);
+  body.addEventListener('pointerup', clear);
+  body.addEventListener('pointercancel', clear);
+  body.addEventListener('lostpointercapture', clear);
 }
 
 function magazineId(mag) {
@@ -291,9 +344,17 @@ function magazineId(mag) {
 
 function createEmptyStats() {
   return {
-    version: 1,
+    version: 2,
     updatedAt: null,
     magazines: {},
+  };
+}
+
+function createEmptyLog() {
+  return {
+    version: 1,
+    updatedAt: null,
+    events: [],
   };
 }
 
@@ -304,7 +365,7 @@ function loadMagazineStats() {
     const parsed = JSON.parse(raw);
     if (!parsed || typeof parsed !== 'object') return createEmptyStats();
     return {
-      version: 1,
+      version: 2,
       updatedAt: parsed.updatedAt || null,
       magazines: parsed.magazines && typeof parsed.magazines === 'object' ? parsed.magazines : {},
     };
@@ -322,7 +383,75 @@ function saveMagazineStats(stats) {
   }
 }
 
-function trackMagazineOpen(mag) {
+function loadMagazineLog() {
+  try {
+    const raw = localStorage.getItem(MAG_STATS_LOG_STORAGE_KEY);
+    if (!raw) return createEmptyLog();
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return createEmptyLog();
+    return {
+      version: 1,
+      updatedAt: parsed.updatedAt || null,
+      events: Array.isArray(parsed.events) ? parsed.events : [],
+    };
+  } catch (err) {
+    console.warn('Magazin-Log konnte nicht gelesen werden:', err);
+    return createEmptyLog();
+  }
+}
+
+function saveMagazineLog(log) {
+  try {
+    localStorage.setItem(MAG_STATS_LOG_STORAGE_KEY, JSON.stringify(log));
+  } catch (err) {
+    console.warn('Magazin-Log konnte nicht gespeichert werden:', err);
+  }
+}
+
+function createSessionId(zoneNum, mag) {
+  return `${Date.now()}-${zoneNum}-${magazineId(mag).replace(/[^a-z0-9]+/gi, '-')}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+function roundSeconds(value) {
+  return Math.round(value * 10) / 10;
+}
+
+function appendMagazineLogEvent(event) {
+  const entry = {
+    ...event,
+    loggedAt: new Date().toISOString(),
+  };
+  const log = loadMagazineLog();
+  log.events.push(entry);
+  log.updatedAt = entry.loggedAt;
+  saveMagazineLog(log);
+  sendMagazineLogEvent(entry);
+}
+
+function sendMagazineLogEvent(entry) {
+  const line = `${JSON.stringify(entry)}\n`;
+  try {
+    if (navigator.sendBeacon) {
+      const blob = new Blob([line], { type: 'application/x-ndjson' });
+      if (navigator.sendBeacon(MAG_STATS_LOG_ENDPOINT, blob)) return;
+    }
+  } catch (_) {
+    // Static deployments usually cannot accept writes; localStorage remains authoritative.
+  }
+
+  try {
+    fetch(MAG_STATS_LOG_ENDPOINT, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-ndjson' },
+      body: line,
+      keepalive: true,
+    }).catch(() => {});
+  } catch (_) {
+    // ignored
+  }
+}
+
+function trackMagazineOpen(zoneNum, mag) {
   const stats = loadMagazineStats();
   const id = magazineId(mag);
   const now = new Date().toISOString();
@@ -331,22 +460,113 @@ function trackMagazineOpen(mag) {
     year: mag.year,
     file: mag.file,
     opens: 0,
+    completedReads: 0,
+    totalReadSeconds: 0,
+    averageReadSeconds: 0,
+    lastReadSeconds: null,
     lastOpenedAt: null,
+    lastClosedAt: null,
   };
   current.title = mag.title;
   current.year = mag.year;
   current.file = mag.file;
   current.opens = (Number(current.opens) || 0) + 1;
   current.lastOpenedAt = now;
+  current.completedReads = Number(current.completedReads) || 0;
+  current.totalReadSeconds = Number(current.totalReadSeconds) || 0;
+  current.averageReadSeconds = Number(current.averageReadSeconds) || 0;
   stats.magazines[id] = current;
   stats.updatedAt = now;
   saveMagazineStats(stats);
+
+  const session = {
+    sessionId: createSessionId(zoneNum, mag),
+    magazineId: id,
+    zoneNum,
+    title: mag.title,
+    year: mag.year,
+    file: mag.file,
+    openedAt: now,
+    openedAtMs: Date.now(),
+  };
+  appendMagazineLogEvent({
+    type: 'open',
+    sessionId: session.sessionId,
+    magazineId: id,
+    zoneNum,
+    title: mag.title,
+    year: mag.year,
+    file: mag.file,
+    openedAt: now,
+  });
+  return session;
+}
+
+function trackMagazineClose(zoneNum, reason = 'close') {
+  const z = zones[zoneNum];
+  const session = z?.readingSession;
+  if (!session) return;
+
+  const closedAtMs = Date.now();
+  const closedAt = new Date(closedAtMs).toISOString();
+  const readSeconds = roundSeconds(Math.max(0, (closedAtMs - session.openedAtMs) / 1000));
+
+  const stats = loadMagazineStats();
+  const current = stats.magazines[session.magazineId] || {
+    title: session.title,
+    year: session.year,
+    file: session.file,
+    opens: 0,
+    completedReads: 0,
+    totalReadSeconds: 0,
+    averageReadSeconds: 0,
+    lastReadSeconds: null,
+    lastOpenedAt: session.openedAt,
+    lastClosedAt: null,
+  };
+
+  current.title = session.title;
+  current.year = session.year;
+  current.file = session.file;
+  current.completedReads = (Number(current.completedReads) || 0) + 1;
+  current.totalReadSeconds = roundSeconds((Number(current.totalReadSeconds) || 0) + readSeconds);
+  current.averageReadSeconds = current.completedReads > 0
+    ? roundSeconds(current.totalReadSeconds / current.completedReads)
+    : 0;
+  current.lastReadSeconds = readSeconds;
+  current.lastClosedAt = closedAt;
+  stats.magazines[session.magazineId] = current;
+  stats.updatedAt = closedAt;
+  saveMagazineStats(stats);
+
+  appendMagazineLogEvent({
+    type: 'close',
+    reason,
+    sessionId: session.sessionId,
+    magazineId: session.magazineId,
+    zoneNum,
+    title: session.title,
+    year: session.year,
+    file: session.file,
+    openedAt: session.openedAt,
+    closedAt,
+    readSeconds,
+    magazineAverageReadSeconds: current.averageReadSeconds,
+    magazineCompletedReads: current.completedReads,
+  });
+
+  z.readingSession = null;
 }
 
 window.TaurusMagazineStats = {
   get: loadMagazineStats,
+  log: loadMagazineLog,
   export: () => JSON.stringify(loadMagazineStats(), null, 2),
-  clear: () => localStorage.removeItem(MAG_STATS_STORAGE_KEY),
+  exportLog: () => loadMagazineLog().events.map((event) => JSON.stringify(event)).join('\n'),
+  clear: () => {
+    localStorage.removeItem(MAG_STATS_STORAGE_KEY);
+    localStorage.removeItem(MAG_STATS_LOG_STORAGE_KEY);
+  },
 };
 
 async function getMagazineCoverDataUrl(mag) {
@@ -467,6 +687,7 @@ function buildZone(n) {
 
   /* Fill library with magazine cards */
   fillLibrary(n);
+  wireLibraryScroll(n);
 
   /* Wire reader-back button */
   onTap(document.getElementById(`reader-back-${n}`), () => closeReader(n));
@@ -533,7 +754,7 @@ async function openMagazine(zoneNum, mag) {
   window.TaurusAudio?.playKey('magazin-reader', 'open_magazine');
   const z = zones[zoneNum];
   if (z.mode === 'reading') return;
-  trackMagazineOpen(mag);
+  z.readingSession = trackMagazineOpen(zoneNum, mag);
 
   /* Switch to reader view */
   document.getElementById(`view-library-${zoneNum}`).classList.add('zone__view--hidden');
@@ -589,6 +810,7 @@ async function openMagazine(zoneNum, mag) {
 function closeReader(zoneNum) {
   window.TaurusAudio?.playKey('magazin-reader', 'close_magazine');
   const z = zones[zoneNum];
+  trackMagazineClose(zoneNum, 'reader-close');
   z.mode       = 'library';
   z.pdfDoc     = null;
   z.isFlipping = false;
@@ -599,6 +821,14 @@ function closeReader(zoneNum) {
 
   document.getElementById(`view-reader-${zoneNum}`).classList.add('zone__view--hidden');
   document.getElementById(`view-library-${zoneNum}`).classList.remove('zone__view--hidden');
+}
+
+function closeAllReadingSessions(reason = 'page-hide') {
+  [1, 2, 3, 4].forEach((zoneNum) => {
+    if (zones[zoneNum]?.readingSession) {
+      trackMagazineClose(zoneNum, reason);
+    }
+  });
 }
 
 /* ── StPageFlip PDF rendering ────────────────────────────────────────────── */
@@ -1024,6 +1254,8 @@ async function init() {
 
   window.addEventListener('resize', scheduleReaderRerender);
   window.visualViewport?.addEventListener('resize', scheduleReaderRerender);
+  window.addEventListener('pagehide', () => closeAllReadingSessions('page-hide'));
+  window.addEventListener('beforeunload', () => closeAllReadingSessions('before-unload'));
 }
 
 document.addEventListener('DOMContentLoaded', init);

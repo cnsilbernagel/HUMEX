@@ -9,6 +9,7 @@ const NAME_MIN_POINTS = 4;
 const RESULT_INFO_MUSIC_DUCK_VOLUME = 0.2;
 const RESULT_INFO_MUSIC_DUCK_FADE_MS = 650;
 const RESULT_INFO_MUSIC_RESTORE_FADE_MS = 900;
+const RESULT_INFO_AUTO_DELAY_MS = 3000;
 const DRAW_MIN_WIDTH = 2.35;
 const DRAW_MAX_WIDTH = 5.25;
 const DAILY_HIGHSCORE_KEY = 'taurus_line_master_daily_highscore';
@@ -55,6 +56,8 @@ let timerHandle = null;
 let timerWarningAudio = null;
 let timerWarningAudioContext = null;
 let resultInfoAudio = null;
+let resultInfoAutoPlayed = false;
+let resultInfoAutoTimer = null;
 let timeLeft = GAME_DURATION;
 let lastTimerWarningSecond = null;
 
@@ -113,7 +116,7 @@ document.addEventListener('DOMContentLoaded', () => {
   $id('resultsInfoVoiceBtn')?.addEventListener('pointerdown', (e) => {
     e.preventDefault();
     e.stopPropagation();
-    playResultInfoVoice();
+    playResultInfoVoice({ manual: true });
   });
 });
 
@@ -1496,10 +1499,25 @@ function stopTimerWarningAudio() {
   if (context && context.state !== 'closed') context.close().catch(() => {});
 }
 
-async function playResultInfoVoice() {
+function scheduleResultInfoAutoVoice() {
+  if (resultInfoAutoPlayed) return;
+  resultInfoAutoPlayed = true;
+  clearTimeout(resultInfoAutoTimer);
+  resultInfoAutoTimer = setTimeout(() => {
+    if (gamePhase === 'finished' && !$id('resultsOverlay')?.hidden) {
+      playResultInfoVoice({ manual: false });
+    }
+  }, RESULT_INFO_AUTO_DELAY_MS);
+}
+
+async function playResultInfoVoice({ manual = true } = {}) {
   if (window.TaurusAudio?.isMuted?.()) return;
   const src = window.TaurusAudio?.resolveAudioFile?.('line-master', 'result_info_voice');
   if (!src) return;
+  if (manual) {
+    resultInfoAutoPlayed = true;
+    clearTimeout(resultInfoAutoTimer);
+  }
   stopResultInfoVoice(false);
   resultInfoAudio = new Audio(src);
   resultInfoAudio.volume = 1;
@@ -1514,6 +1532,8 @@ async function playResultInfoVoice() {
 }
 
 function stopResultInfoVoice(restoreMusic = true) {
+  clearTimeout(resultInfoAutoTimer);
+  resultInfoAutoTimer = null;
   if (!resultInfoAudio) {
     if (restoreMusic) window.TaurusAudio?.fadeAppMusicTo?.(1, RESULT_INFO_MUSIC_RESTORE_FADE_MS);
     return;
@@ -1679,4 +1699,5 @@ function showResults() {
 
   document.body.classList.add('cm-body--results');
   overlay.hidden = false;
+  scheduleResultInfoAutoVoice();
 }

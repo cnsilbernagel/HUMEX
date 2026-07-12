@@ -17,6 +17,7 @@ const APPS = [
     color: '#b06af9',
     glow:  'rgba(176,106,249,0.55)',
     bg:    'rgba(176,106,249,0.18)',
+    defaultVisible: false,
   },
   {
     id:    'foto-labor',
@@ -27,6 +28,7 @@ const APPS = [
     color: '#14b8a6',
     glow:  'rgba(20,184,166,0.55)',
     bg:    'rgba(20,184,166,0.18)',
+    defaultVisible: false,
   },
   {
     id:    'magazin-reader',
@@ -83,6 +85,7 @@ const APPS = [
     color: '#22c55e',
     glow:  'rgba(34,197,94,0.55)',
     bg:    'rgba(34,197,94,0.18)',
+    defaultVisible: false,
   },
   {
     id:    'perspektiven-spiegel',
@@ -145,6 +148,7 @@ const AIR_HOCKEY_PUCK_SOUND_THROTTLE_MS = 90;
 const VISIBLE_APPS_KEY = 'taurus_visible_apps';
 const EDGE_LIGHT_KEY = 'taurus_edge_light';
 const DETAIL_VOICE_KEY = 'taurus_detail_voice_enabled';
+const AIR_HOCKEY_ENABLED_KEY = 'taurus_air_hockey_enabled';
 const HUB_MUSIC_ENABLED_KEY = 'taurus_hub_music_enabled';
 const HUB_MUSIC_TRACK_KEY = 'taurus_hub_music_track';
 const ADMIN_PIN = '0000';
@@ -158,13 +162,13 @@ let currentDetailAppId = null;
 let settingsAdminOpen = false;
 let adminPinInput = '';
 let edgeLightEnabled = true;
+let airHockeyEnabled = true;
 let detailVoiceEnabled = false;
 let hubMusicTrackId = 'none';
 let hubMusicStarted = false;
 let hubMusicAudio = null;
 let currentHubMusicSrc = null;
 let gameMusicEnabled = true;
-let moderationVoiceEnabled = true;
 let rafId = null;
 let lastBubbleCollisionSound = 0;
 let bubbleCollisionAudio = null;
@@ -214,14 +218,14 @@ const audioToggle    = document.getElementById('audioToggle');
 const audioToggleState = document.getElementById('audioToggleState');
 const edgeLightToggle = document.getElementById('edgeLightToggle');
 const edgeLightToggleState = document.getElementById('edgeLightToggleState');
+const airHockeyToggle = document.getElementById('airHockeyToggle');
+const airHockeyToggleState = document.getElementById('airHockeyToggleState');
 const hubMusicTrackRow = document.getElementById('hubMusicTrackRow');
 const hubMusicTrackLabel = document.getElementById('hubMusicTrackLabel');
 const hubMusicPrev = document.getElementById('hubMusicPrev');
 const hubMusicNext = document.getElementById('hubMusicNext');
 const gameMusicToggle = document.getElementById('gameMusicToggle');
 const gameMusicToggleState = document.getElementById('gameMusicToggleState');
-const moderationVoiceToggle = document.getElementById('moderationVoiceToggle');
-const moderationVoiceToggleState = document.getElementById('moderationVoiceToggleState');
 const adminOpenBtn = document.getElementById('adminOpenBtn');
 const settingsAdmin = document.getElementById('settingsAdmin');
 const settingsMain = document.getElementById('settingsMain');
@@ -636,6 +640,7 @@ function renderBubbles() {
 ═══════════════════════════════════════════════════════════════════════════ */
 
 function recordBubbleThrow(bubble, speed) {
+  if (!airHockeyEnabled) return;
   if (airHockeyActive || airHockeyTransitioning || speed < AIR_HOCKEY_THROW_MIN_SPEED) return;
   const now = performance.now();
   recentBubbleThrows = recentBubbleThrows
@@ -651,6 +656,7 @@ function handleBubbleImpact(bubble, impactSpeed, otherBubble = null) {
   }
 
   maybePlayBubbleCollisionSound(impactSpeed);
+  if (!airHockeyEnabled) return;
   if (airHockeyTransitioning || impactSpeed < AIR_HOCKEY_IMPACT_MIN_SPEED) return;
 
   const now = performance.now();
@@ -661,6 +667,7 @@ function handleBubbleImpact(bubble, impactSpeed, otherBubble = null) {
 }
 
 function maybeTriggerAirHockey() {
+  if (!airHockeyEnabled) return;
   if (airHockeyActive || airHockeyTransitioning) return;
   if (bubbles.length < 3) return;
 
@@ -1380,13 +1387,14 @@ function loadSettings() {
 
   const edgeStored = localStorage.getItem(EDGE_LIGHT_KEY);
   edgeLightEnabled = edgeStored === null ? true : edgeStored !== '0';
+  const airHockeyStored = localStorage.getItem(AIR_HOCKEY_ENABLED_KEY);
+  airHockeyEnabled = airHockeyStored === null ? true : airHockeyStored !== '0';
   detailVoiceEnabled = localStorage.getItem(DETAIL_VOICE_KEY) === '1';
   const legacyHubMusicEnabled = localStorage.getItem(HUB_MUSIC_ENABLED_KEY);
   const storedHubMusicTrack = localStorage.getItem(HUB_MUSIC_TRACK_KEY);
   hubMusicTrackId = legacyHubMusicEnabled === '0' ? 'none' : (storedHubMusicTrack || 'none');
 
   gameMusicEnabled = window.TaurusRuntime?.isGameMusicEnabled?.() ?? (localStorage.getItem('taurus_game_music_enabled') !== '0');
-  moderationVoiceEnabled = window.TaurusRuntime?.isModerationVoiceEnabled?.() ?? (localStorage.getItem('taurus_moderation_voice_enabled') !== '0');
 }
 
 function saveSettings() {
@@ -1397,13 +1405,12 @@ function saveSettings() {
   else localStorage.setItem('taurus_audio_muted', audioMuted ? '1' : '0');
 
   localStorage.setItem(EDGE_LIGHT_KEY, edgeLightEnabled ? '1' : '0');
+  localStorage.setItem(AIR_HOCKEY_ENABLED_KEY, airHockeyEnabled ? '1' : '0');
   localStorage.setItem(DETAIL_VOICE_KEY, detailVoiceEnabled ? '1' : '0');
   localStorage.removeItem(HUB_MUSIC_ENABLED_KEY);
   localStorage.setItem(HUB_MUSIC_TRACK_KEY, hubMusicTrackId);
   if (window.TaurusRuntime?.setGameMusicEnabled) window.TaurusRuntime.setGameMusicEnabled(gameMusicEnabled);
   else localStorage.setItem('taurus_game_music_enabled', gameMusicEnabled ? '1' : '0');
-  if (window.TaurusRuntime?.setModerationVoiceEnabled) window.TaurusRuntime.setModerationVoiceEnabled(moderationVoiceEnabled);
-  else localStorage.setItem('taurus_moderation_voice_enabled', moderationVoiceEnabled ? '1' : '0');
 }
 
 function updateAudioUI() {
@@ -1421,6 +1428,13 @@ function updateEdgeLightUI() {
   edgeLightToggleState.textContent = edgeLightEnabled ? 'Ein' : 'Aus';
 }
 
+function updateAirHockeyUI() {
+  if (!airHockeyToggle || !airHockeyToggleState) return;
+  airHockeyToggle.setAttribute('aria-pressed', airHockeyEnabled ? 'true' : 'false');
+  airHockeyToggle.setAttribute('aria-label', airHockeyEnabled ? 'Airhockey-Easter-Egg deaktivieren' : 'Airhockey-Easter-Egg aktivieren');
+  airHockeyToggleState.textContent = airHockeyEnabled ? 'Ein' : 'Aus';
+}
+
 function updateHubMusicUI() {
   const option = getSelectedHubMusicOption();
   if (hubMusicTrackRow) hubMusicTrackRow.hidden = false;
@@ -1432,13 +1446,6 @@ function updateGameMusicUI() {
   gameMusicToggle.setAttribute('aria-pressed', gameMusicEnabled ? 'true' : 'false');
   gameMusicToggle.setAttribute('aria-label', gameMusicEnabled ? 'Spiel-Hintergrundmusik deaktivieren' : 'Spiel-Hintergrundmusik aktivieren');
   gameMusicToggleState.textContent = gameMusicEnabled ? 'Ein' : 'Aus';
-}
-
-function updateModerationVoiceUI() {
-  if (!moderationVoiceToggle || !moderationVoiceToggleState) return;
-  moderationVoiceToggle.setAttribute('aria-pressed', moderationVoiceEnabled ? 'true' : 'false');
-  moderationVoiceToggle.setAttribute('aria-label', moderationVoiceEnabled ? 'Moderationsstimme deaktivieren' : 'Moderationsstimme aktivieren');
-  moderationVoiceToggleState.textContent = moderationVoiceEnabled ? 'Ein' : 'Aus';
 }
 
 function applyEdgeLight() {
@@ -1500,17 +1507,7 @@ function resetAdminInput() {
 
 function renderAdminApps() {
   if (!adminApps) return;
-  adminApps.innerHTML = `
-    <div class="admin-app-row admin-app-row--feature">
-      <span class="admin-app-row__label">🔊 Detail-Sprachausgabe</span>
-      <button class="settings-switch admin-detail-voice-toggle" type="button" aria-pressed="${detailVoiceEnabled ? 'true' : 'false'}" aria-label="Detail-Sprachausgabe ${detailVoiceEnabled ? 'deaktivieren' : 'aktivieren'}">
-        <span class="settings-switch__track" aria-hidden="true">
-          <span class="settings-switch__thumb"></span>
-        </span>
-        <span class="settings-switch__state">${detailVoiceEnabled ? 'Ein' : 'Aus'}</span>
-      </button>
-    </div>
-  ` + APPS.map((app) => {
+  adminApps.innerHTML = APPS.map((app) => {
     const visible = isAppVisible(app);
     return `
       <div class="admin-app-row">
@@ -1524,14 +1521,6 @@ function renderAdminApps() {
       </div>
     `;
   }).join('');
-
-  adminApps.querySelector('.admin-detail-voice-toggle')?.addEventListener('pointerdown', (e) => {
-    e.stopPropagation();
-    playUiClick();
-    detailVoiceEnabled = !detailVoiceEnabled;
-    saveSettings();
-    renderAdminApps();
-  });
 
   adminApps.querySelectorAll('.admin-app-toggle').forEach((btn) => {
     btn.addEventListener('pointerdown', (e) => {
@@ -1629,6 +1618,21 @@ function bindSettings() {
     });
   }
 
+  if (airHockeyToggle) {
+    updateAirHockeyUI();
+    airHockeyToggle.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      airHockeyEnabled = !airHockeyEnabled;
+      if (!airHockeyEnabled) {
+        recentBubbleThrows = [];
+        recentBubbleImpacts = [];
+      }
+      saveSettings();
+      playUiClick();
+      updateAirHockeyUI();
+    });
+  }
+
   updateHubMusicUI();
 
   if (hubMusicPrev) {
@@ -1655,17 +1659,6 @@ function bindSettings() {
       saveSettings();
       playUiClick();
       updateGameMusicUI();
-    });
-  }
-
-  if (moderationVoiceToggle) {
-    updateModerationVoiceUI();
-    moderationVoiceToggle.addEventListener('pointerdown', (e) => {
-      e.stopPropagation();
-      moderationVoiceEnabled = !moderationVoiceEnabled;
-      saveSettings();
-      playUiClick();
-      updateModerationVoiceUI();
     });
   }
 

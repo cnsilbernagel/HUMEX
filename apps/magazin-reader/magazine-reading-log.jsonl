@@ -1,0 +1,1 @@
+{"type":"meta","version":1,"note":"Append-only JSONL-Ziel fuer Magazin-Events. Die Browser-App sendet open/close Events an diesen Pfad und speichert sie zusaetzlich in localStorage. Ein statischer Server kann POSTs nicht selbst in diese Datei schreiben; dafuer ist ein lokaler Collector noetig."}

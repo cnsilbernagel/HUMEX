@@ -127,16 +127,6 @@
             <stop offset=".70" stop-color="#435dff"/>
             <stop offset="1" stop-color="#36d8ff"/>
           </linearGradient>
-          <linearGradient id="headerOrbitGradientA" x1="470" y1="150" x2="1130" y2="750" gradientUnits="userSpaceOnUse">
-            <stop offset="0" stop-color="#e44cff"/>
-            <stop offset=".5" stop-color="#6a4dff"/>
-            <stop offset="1" stop-color="#16d6ff"/>
-          </linearGradient>
-          <linearGradient id="headerOrbitGradientB" x1="1130" y1="150" x2="470" y2="750" gradientUnits="userSpaceOnUse">
-            <stop offset="0" stop-color="#315cff"/>
-            <stop offset=".55" stop-color="#762dff"/>
-            <stop offset="1" stop-color="#e053ff"/>
-          </linearGradient>
           <filter id="headerHumexGlow" x="-80%" y="-80%" width="260%" height="260%">
             <feGaussianBlur stdDeviation="7" result="blur"/>
             <feMerge>
@@ -145,12 +135,6 @@
             </feMerge>
           </filter>
         </defs>
-        <g class="hub-header__wordmark-orbits" aria-hidden="true">
-          <path d="M 492 322 A 350 350 0 0 1 735 120" fill="none" stroke="url(#headerOrbitGradientA)" stroke-width="7" stroke-linecap="round"/>
-          <path d="M 816 102 A 350 350 0 0 1 1120 330" fill="none" stroke="url(#headerOrbitGradientB)" stroke-width="7" stroke-linecap="round"/>
-          <path d="M 488 615 A 350 350 0 0 0 800 800" fill="none" stroke="url(#headerOrbitGradientB)" stroke-width="7" stroke-linecap="round"/>
-          <path d="M 865 790 A 350 350 0 0 0 1115 615" fill="none" stroke="url(#headerOrbitGradientA)" stroke-width="7" stroke-linecap="round"/>
-        </g>
         <g class="hub-header__wordmark-text">
           <path d="M 118 405 L 118 525 M 284 405 L 284 525 M 158 466 L 244 466" />
           <path d="M 420 405 L 420 484 Q 420 525 462 525 L 556 525 Q 598 525 598 484 L 598 405" />
@@ -289,16 +273,6 @@
             </button>
           </div>
 
-          <div class="settings-row">
-            <div class="settings-panel__label-wrap">
-              <span class="settings-panel__label">Moderationsstimme</span>
-              <span class="settings-panel__hint">Sprachausgabe in der Spiel-Einführung</span>
-            </div>
-            <button class="settings-switch" id="moderationVoiceToggle" type="button" aria-pressed="true">
-              <span class="settings-switch__track" aria-hidden="true"><span class="settings-switch__thumb"></span></span>
-              <span class="settings-switch__state" id="moderationVoiceToggleState">Ein</span>
-            </button>
-          </div>
         </div>
 
         <div class="settings-group">
@@ -310,6 +284,16 @@
             <button class="settings-switch" id="edgeLightToggle" type="button" aria-pressed="true">
               <span class="settings-switch__track" aria-hidden="true"><span class="settings-switch__thumb"></span></span>
               <span class="settings-switch__state" id="edgeLightToggleState">Ein</span>
+            </button>
+          </div>
+          <div class="settings-row">
+            <div class="settings-panel__label-wrap">
+              <span class="settings-panel__label">Airhockey-Easter-Egg</span>
+              <span class="settings-panel__hint">Start durch schnelle Bubble-Würfe</span>
+            </div>
+            <button class="settings-switch" id="airHockeyToggle" type="button" aria-pressed="true">
+              <span class="settings-switch__track" aria-hidden="true"><span class="settings-switch__thumb"></span></span>
+              <span class="settings-switch__state" id="airHockeyToggleState">Ein</span>
             </button>
           </div>
         </div>

@@ -8,7 +8,10 @@ const DIFFICULTY_ROUND = 10;
 const RESULT_INFO_MUSIC_DUCK_VOLUME = 0.2;
 const RESULT_INFO_MUSIC_DUCK_FADE_MS = 650;
 const RESULT_INFO_MUSIC_RESTORE_FADE_MS = 900;
+const RESULT_INFO_AUTO_DELAY_MS = 3000;
 let resultInfoAudio = null;
+let resultInfoAutoPlayed = false;
+let resultInfoAutoTimer = null;
 let tickAudio = null;
 
 function getStroopPlayerCount() {
@@ -517,6 +520,7 @@ function finishGame() {
 
   document.body.classList.add('sd-body--results');
   $id('resultOverlay').hidden = false;
+  scheduleResultInfoAutoVoice();
 }
 
 function resultBadgeMarkup(isWinner) {
@@ -572,10 +576,25 @@ function fadeTickTo(targetVolume, durationMs) {
   requestAnimationFrame(step);
 }
 
-async function playResultInfoVoice() {
+function scheduleResultInfoAutoVoice() {
+  if (resultInfoAutoPlayed) return;
+  resultInfoAutoPlayed = true;
+  clearTimeout(resultInfoAutoTimer);
+  resultInfoAutoTimer = setTimeout(() => {
+    if (document.body.classList.contains('sd-body--results') && !$id('resultOverlay')?.hidden) {
+      playResultInfoVoice({ manual: false });
+    }
+  }, RESULT_INFO_AUTO_DELAY_MS);
+}
+
+async function playResultInfoVoice({ manual = true } = {}) {
   if (window.TaurusAudio?.isMuted?.()) return;
   const src = window.TaurusAudio?.resolveAudioFile?.('stroop-duell', 'result_info_voice');
   if (!src) return;
+  if (manual) {
+    resultInfoAutoPlayed = true;
+    clearTimeout(resultInfoAutoTimer);
+  }
   stopResultInfoVoice(false);
   resultInfoAudio = new Audio(src);
   resultInfoAudio.volume = 1;
@@ -590,6 +609,8 @@ async function playResultInfoVoice() {
 }
 
 function stopResultInfoVoice(restoreMusic = true) {
+  clearTimeout(resultInfoAutoTimer);
+  resultInfoAutoTimer = null;
   if (!resultInfoAudio) {
     if (restoreMusic) window.TaurusAudio?.fadeAppMusicTo?.(1, RESULT_INFO_MUSIC_RESTORE_FADE_MS);
     return;
@@ -624,7 +645,7 @@ function init() {
   $id('resultsInfoVoiceBtn')?.addEventListener('pointerdown', (e) => {
     e.preventDefault();
     e.stopPropagation();
-    playResultInfoVoice();
+    playResultInfoVoice({ manual: true });
   });
 }
 
