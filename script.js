@@ -151,6 +151,7 @@ const DETAIL_VOICE_KEY = 'taurus_detail_voice_enabled';
 const AIR_HOCKEY_ENABLED_KEY = 'taurus_air_hockey_enabled';
 const HUB_MUSIC_ENABLED_KEY = 'taurus_hub_music_enabled';
 const HUB_MUSIC_TRACK_KEY = 'taurus_hub_music_track';
+const DEFAULT_HUB_MUSIC_TRACK_ID = 'track-1';
 const ADMIN_PIN = '0000';
 
 /* ── State ───────────────────────────────────────────────────────────────── */
@@ -173,6 +174,7 @@ let rafId = null;
 let lastBubbleCollisionSound = 0;
 let bubbleCollisionAudio = null;
 let bubbleCollisionAudioSrc = null;
+let bootIntroAudio = null;
 let airHockeyActive = false;
 let airHockeyTransitioning = false;
 let airHockeyScores = { left: 0, right: 0 };
@@ -267,6 +269,8 @@ function bindBootScreen() {
 
   if (isQuickBoot) {
     bootScreen.classList.add('boot-screen--quick');
+  } else {
+    playBootIntroSound();
   }
 
   window.setTimeout(() => {
@@ -275,6 +279,31 @@ function bindBootScreen() {
       bootScreen.remove();
     }, 900);
   }, isQuickBoot ? QUICK_BOOT_DURATION_MS : FULL_BOOT_DURATION_MS);
+}
+
+function playBootIntroSound() {
+  if (audioMuted) return;
+  const src = window.TaurusAudio?.resolveAudioFile?.('hub', 'boot_intro');
+  if (!src) return;
+
+  if (!bootIntroAudio) {
+    bootIntroAudio = new Audio(src);
+    bootIntroAudio.volume = 1;
+  }
+  bootIntroAudio.pause();
+  bootIntroAudio.currentTime = 0;
+
+  const playPromise = bootIntroAudio.play();
+  if (playPromise?.catch) {
+    playPromise.catch(() => {
+      const retry = () => {
+        if (!bootScreen || bootScreen.classList.contains('is-finished')) return;
+        bootIntroAudio?.play().catch(() => {});
+      };
+      window.addEventListener('pointerdown', retry, { once: true });
+      window.addEventListener('keydown', retry, { once: true });
+    });
+  }
 }
 
 /* ── Arena measurement ───────────────────────────────────────────────────── */
@@ -1392,7 +1421,7 @@ function loadSettings() {
   detailVoiceEnabled = localStorage.getItem(DETAIL_VOICE_KEY) === '1';
   const legacyHubMusicEnabled = localStorage.getItem(HUB_MUSIC_ENABLED_KEY);
   const storedHubMusicTrack = localStorage.getItem(HUB_MUSIC_TRACK_KEY);
-  hubMusicTrackId = legacyHubMusicEnabled === '0' ? 'none' : (storedHubMusicTrack || 'none');
+  hubMusicTrackId = legacyHubMusicEnabled === '0' ? 'none' : (storedHubMusicTrack || DEFAULT_HUB_MUSIC_TRACK_ID);
 
   gameMusicEnabled = window.TaurusRuntime?.isGameMusicEnabled?.() ?? (localStorage.getItem('taurus_game_music_enabled') !== '0');
 }
@@ -1571,8 +1600,8 @@ function bindSettings() {
     updateAudioUI();
     updateHubMusicUI();
     updateEdgeLightUI();
+    updateAirHockeyUI();
     updateGameMusicUI();
-    updateModerationVoiceUI();
     settingsOverlay.removeAttribute('hidden');
   });
 

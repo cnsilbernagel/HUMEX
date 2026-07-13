@@ -8,6 +8,7 @@ window.TAURUS_AUDIO_CONFIG = {
     },
     hub: {
       background_music: null,
+      boot_intro: 'humex-boot-intro.mp3',
       background_music_track_1: 'homescreen-1.mp3',
       background_music_track_2: 'homescreen-2.mp3',
       background_music_track_3: 'homescreen-3.mp3',
@@ -79,7 +80,7 @@ window.TAURUS_AUDIO_CONFIG = {
       background_music: 'magazin-background.mp3',
       intro_icon: '📖',
       intro_eyebrow: 'Magazine',
-      intro_text: 'Wie entsteht ein echtes Magazin? Willkommen im Get it Magazin-Archiv. Entdeckt Ausgaben vergangener Semester und erfahrt, wie Studierende des Studiengangs User Experience und Information Design im Modul Creative Writing im 6. Semester eigene Magazine entwickeln.',
+      intro_text: 'Willkommen im Get it Magazin-Archiv! Entdeckt Magazine, die Studierende aus den Studiengängen User Experience und Information Design im Modul Creative Writing gestaltet haben.',
     },
     'klangformen': {
       detail_voice: null,
@@ -88,13 +89,13 @@ window.TAURUS_AUDIO_CONFIG = {
     },
     'stroop-duell': {
       detail_voice: null,
-      intro_voice: null,
+      intro_voice: 'stroop-duell-moderation.mp3',
       background_music: null,
       tick_loop: 'timer.mp3',
-      result_info_voice: null,
+      result_info_voice: 'stroop-duell-result-info.mp3',
       intro_icon: '🎨',
       intro_eyebrow: 'Farben-Duell',
-      intro_text: 'Willkommen zu Farben-Duell! Schreibt zuerst eure Namen, dann entscheidet jeder für sich so schnell wie möglich, ob Farbwort und Schriftfarbe zusammenpassen.',
+      intro_text: 'Willkommen zu Farben-Duell! Entscheidet, ob Wort und Schriftfarbe zusammenpassen. Wer am schnellsten die meisten richtigen Antworten gibt, gewinnt!',
     },
   },
 };

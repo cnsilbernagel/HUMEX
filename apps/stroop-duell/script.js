@@ -315,6 +315,7 @@ function startGame() {
   resetGameRoundState();
   $id('sdTitle').textContent = 'Farben-Duell';
   $id('roundInfo').textContent = 'Individuelle Runden';
+  window.TaurusAudio?.playKey?.('global', 'countdown');
   PLAYERS.forEach(({ id }) => startPlayerCountdown(id));
   updateCenterProgress();
 }
