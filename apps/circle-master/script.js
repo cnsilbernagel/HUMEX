@@ -1,10 +1,10 @@
 'use strict';
 
-const GAME_DURATION = 90;
+const GAME_DURATION = 60;
 const COUNTDOWN_FROM = 3;
 const MIN_POINTS = 28;
 const MIN_RADIUS_CSS = 22;
-const MAX_CLOSURE_R = 2.2;
+const MAX_CLOSURE_R = 1.25;
 const TIMER_WARNING_THRESHOLD = 10;
 const TIMER_WARNING_GAIN = 1.7;
 const NAME_MIN_POINTS = 4;
@@ -45,7 +45,7 @@ const LEVELS = [
   {
     key: 'circle',
     name: 'Kreis-Meister',
-    subtitle: 'Zeichne in 90 Sekunden den perfekten Kreis!',
+    subtitle: 'Zeichne in 60 Sekunden den perfekten Kreis!',
     hint: '○',
     clearOnDown: true,
     analyzer: analyzeCircle,
@@ -760,26 +760,26 @@ function analyzeCircle(points) {
 
   if (m.coverageScore < 0.55 || m.windingScore < 0.55) return null;
 
-  const radialScore = clamp(1 - m.radialDeviation / 0.24, 0, 1);
-  const p95Score = clamp(1 - m.p95RadialDeviation / 0.46, 0, 1);
-  const roundnessScore = clamp((m.roundnessScore - 0.52) / 0.43, 0, 1);
-  const aspectScore = clamp((m.aspectScore - 0.56) / 0.44, 0, 1);
+  const radialScore = clamp(1 - m.radialDeviation / 0.17, 0, 1);
+  const p95Score = clamp(1 - m.p95RadialDeviation / 0.32, 0, 1);
+  const roundnessScore = clamp((m.roundnessScore - 0.62) / 0.36, 0, 1);
+  const aspectScore = clamp((m.aspectScore - 0.68) / 0.32, 0, 1);
   const coverageScore = clamp((m.coverageScore - 0.55) / 0.45, 0, 1);
   const windingScore = clamp(1 - Math.abs(1 - m.windingScore) / 0.42, 0, 1);
-  const closureScore = clamp(1 - m.closureRatio / 0.78, 0, 1);
-  const adherenceScore = clamp(1 - m.outlierRatio / 0.22, 0, 1);
-  const outlierRunScore = clamp(1 - m.longestOutlierRunRatio / 0.18, 0, 1);
+  const closureScore = clamp(1 - m.closureRatio / 0.46, 0, 1);
+  const adherenceScore = clamp(1 - m.outlierRatio / 0.14, 0, 1);
+  const outlierRunScore = clamp(1 - m.longestOutlierRunRatio / 0.10, 0, 1);
 
   const raw =
-    radialScore * 0.30 +
-    p95Score * 0.13 +
-    roundnessScore * 0.15 +
-    aspectScore * 0.12 +
-    adherenceScore * 0.11 +
+    radialScore * 0.34 +
+    p95Score * 0.16 +
+    roundnessScore * 0.16 +
+    aspectScore * 0.10 +
+    adherenceScore * 0.10 +
     outlierRunScore * 0.07 +
-    coverageScore * 0.07 +
-    windingScore * 0.03 +
-    closureScore * 0.05;
+    coverageScore * 0.03 +
+    windingScore * 0.02 +
+    closureScore * 0.02;
 
   const uncapped = Math.round(clamp(raw, 0, 1) * 100);
   let cap = 100;
@@ -787,27 +787,30 @@ function analyzeCircle(points) {
   else if (m.simplifiedVertices <= 5) cap = Math.min(cap, 25);
   else if (m.simplifiedVertices <= 6) cap = Math.min(cap, 45);
 
-  if (m.roundnessScore < 0.45) cap = Math.min(cap, 18);
-  else if (m.roundnessScore < 0.58) cap = Math.min(cap, 32);
-  else if (m.roundnessScore < 0.70) cap = Math.min(cap, 58);
+  if (m.roundnessScore < 0.55) cap = Math.min(cap, 18);
+  else if (m.roundnessScore < 0.68) cap = Math.min(cap, 36);
+  else if (m.roundnessScore < 0.80) cap = Math.min(cap, 62);
 
-  if (m.radialDeviation > 0.36) cap = Math.min(cap, 15);
-  else if (m.radialDeviation > 0.29) cap = Math.min(cap, 35);
-  else if (m.radialDeviation > 0.23) cap = Math.min(cap, 62);
+  if (m.radialDeviation > 0.28) cap = Math.min(cap, 15);
+  else if (m.radialDeviation > 0.22) cap = Math.min(cap, 35);
+  else if (m.radialDeviation > 0.17) cap = Math.min(cap, 62);
+  else if (m.radialDeviation > 0.13) cap = Math.min(cap, 82);
 
-  if (m.longestOutlierRunRatio > 0.28) cap = Math.min(cap, 28);
-  else if (m.longestOutlierRunRatio > 0.20) cap = Math.min(cap, 42);
-  else if (m.longestOutlierRunRatio > 0.13) cap = Math.min(cap, 62);
-  if (m.severeOutlierRatio > 0.10) cap = Math.min(cap, 30);
-  else if (m.severeOutlierRatio > 0.04) cap = Math.min(cap, 48);
-  if (m.outlierRatio > 0.25) cap = Math.min(cap, 40);
-  else if (m.outlierRatio > 0.16) cap = Math.min(cap, 58);
-  if (m.maxRadialDeviation > 0.62) cap = Math.min(cap, 48);
+  if (m.longestOutlierRunRatio > 0.20) cap = Math.min(cap, 28);
+  else if (m.longestOutlierRunRatio > 0.14) cap = Math.min(cap, 42);
+  else if (m.longestOutlierRunRatio > 0.09) cap = Math.min(cap, 62);
+  if (m.severeOutlierRatio > 0.08) cap = Math.min(cap, 30);
+  else if (m.severeOutlierRatio > 0.03) cap = Math.min(cap, 48);
+  if (m.outlierRatio > 0.18) cap = Math.min(cap, 40);
+  else if (m.outlierRatio > 0.11) cap = Math.min(cap, 58);
+  if (m.maxRadialDeviation > 0.48) cap = Math.min(cap, 42);
+  else if (m.maxRadialDeviation > 0.34) cap = Math.min(cap, 68);
 
-  if (m.closureRatio > 1.05) cap = Math.min(cap, 42);
-  else if (m.closureRatio > 0.72) cap = Math.min(cap, 74);
-  if (m.aspectScore < 0.50) cap = Math.min(cap, 35);
-  else if (m.aspectScore < 0.62) cap = Math.min(cap, 72);
+  if (m.closureRatio > 0.72) cap = Math.min(cap, 28);
+  else if (m.closureRatio > 0.46) cap = Math.min(cap, 52);
+  else if (m.closureRatio > 0.30) cap = Math.min(cap, 76);
+  if (m.aspectScore < 0.62) cap = Math.min(cap, 35);
+  else if (m.aspectScore < 0.74) cap = Math.min(cap, 72);
 
   return Math.min(uncapped, cap);
 }

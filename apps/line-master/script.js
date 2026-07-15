@@ -1,6 +1,6 @@
 'use strict';
 
-const GAME_DURATION = 90;
+const GAME_DURATION = 60;
 const COUNTDOWN_FROM = 3;
 const MIN_POINTS = 4;
 const TIMER_WARNING_THRESHOLD = 10;
@@ -42,7 +42,7 @@ const LEVELS = [
   {
     key: 'line',
     name: 'Linien-Meister',
-    subtitle: 'Zeichne in 90 Sekunden die geradeste Linie!',
+    subtitle: 'Zeichne in 60 Sekunden die geradeste Linie!',
     hint: '━',
     clearOnDown: true,
     analyzer: analyzeLine,

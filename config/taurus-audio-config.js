@@ -38,7 +38,7 @@ window.TAURUS_AUDIO_CONFIG = {
       result_info_voice: 'circle-master-result-info-1.mp3',
       intro_icon: '⭕',
       intro_eyebrow: 'Kreis-Meister',
-      intro_text: 'Willkommen zu Kreis-Meister! Ihr habt 90 Sekunden Zeit, um den perfekten Kreis zu zeichnen. Klingt leicht? Dann zeigt mal, was ihr draufhabt. Am Ende entscheidet die Genauigkeit – also ruhig bleiben, sauber ziehen und los geht’s!',
+      intro_text: 'Willkommen zu Kreis-Meister! Ihr habt 60 Sekunden Zeit, um den perfekten Kreis zu zeichnen. Klingt leicht? Dann zeigt mal, was ihr draufhabt. Am Ende entscheidet die Genauigkeit – also ruhig bleiben, sauber ziehen und los geht’s!',
     },
     'line-master': {
       detail_voice: null,
@@ -47,7 +47,7 @@ window.TAURUS_AUDIO_CONFIG = {
       result_info_voice: 'line-master-result-info-1.mp3',
       intro_icon: '━',
       intro_eyebrow: 'Linien-Meister',
-      intro_text: 'Willkommen zu Linien-Meister! Ihr habt 90 Sekunden Zeit, um eine möglichst gerade Linie zu zeichnen. Ruhig ansetzen, sauber durchziehen und am Ende zählt, wer am wenigsten wackelt.',
+      intro_text: 'Willkommen zu Linien-Meister! Ihr habt 60 Sekunden Zeit, um eine möglichst gerade Linie zu zeichnen. Ruhig ansetzen, sauber durchziehen und am Ende zählt, wer am wenigsten wackelt.',
     },
     'formen-meister': {
       detail_voice: null,

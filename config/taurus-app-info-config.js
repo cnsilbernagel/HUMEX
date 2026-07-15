@@ -21,14 +21,14 @@ window.TAURUS_APP_INFO_CONFIG = {
       tips: [],
     },
     'circle-master': {
-      desc: 'Zeichnet in 90 Sekunden den saubersten Kreis. Am Ende zählt die Genauigkeit.',
+      desc: 'Zeichnet in 60 Sekunden den saubersten Kreis. Am Ende zählt die Genauigkeit.',
       tips: [
         'Setzt ruhig an und versucht, die Bewegung gleichmäßig durchzuziehen.',
         'Schließt den Kreis möglichst sauber, ohne stark zu überzeichnen.',
       ],
     },
     'line-master': {
-      desc: 'Zeichnet in 90 Sekunden die geradeste Linie. Am Ende zählt, wer am ruhigsten und direktesten gezeichnet hat.',
+      desc: 'Zeichnet in 60 Sekunden die geradeste Linie. Am Ende zählt, wer am ruhigsten und direktesten gezeichnet hat.',
       tips: [
         'Setzt den Finger bewusst an und zieht die Linie in einer ruhigen Bewegung.',
         'Wenig Wackeln und eine direkte Strecke bringen die besten Werte.',
