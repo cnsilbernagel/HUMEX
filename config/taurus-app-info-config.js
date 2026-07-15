@@ -18,7 +18,10 @@ window.TAURUS_APP_INFO_CONFIG = {
     },
     'magazin-reader': {
       desc: 'Entdecke und blättere durch alle Ausgaben des Get it Magazins. Ein Projekt von Studierenden im 6. Semester des Studiengangs User Experience und Information Design.',
-      tips: [],
+      tips: [
+        'Tippe links oder rechts auf das Magazin, um zu blättern.',
+        'Ziehe zwei Finger auseinander, um ins Magazin zu zoomen.'
+      ],
     },
     'circle-master': {
       desc: 'Zeichnet in 60 Sekunden den saubersten Kreis. Am Ende zählt die Genauigkeit.',
@@ -28,9 +31,9 @@ window.TAURUS_APP_INFO_CONFIG = {
       ],
     },
     'line-master': {
-      desc: 'Zeichnet in 60 Sekunden die geradeste Linie. Am Ende zählt, wer am ruhigsten und direktesten gezeichnet hat.',
+      desc: 'Zeichnet in 60 Sekunden die geradeste Linie. Am Ende zählt die Genauigkeit.',
       tips: [
-        'Setzt den Finger bewusst an und zieht die Linie in einer ruhigen Bewegung.',
+        'Setzt ruhig an und versucht, die Linie möglichst gerade zu zeichnen.',
         'Wenig Wackeln und eine direkte Strecke bringen die besten Werte.',
       ],
     },
@@ -58,7 +61,7 @@ window.TAURUS_APP_INFO_CONFIG = {
     'stroop-duell': {
       desc: 'Reagiert schnell und entscheidet, ob Wortfarbe und Farbwort zusammenpassen.',
       tips: [
-        'Schaut zuerst auf die Farbe, nicht auf die Bedeutung des Wortes.',
+        'Pro Farbe hast du nur wenige Sekunden Zeit.',
         'Nach jeder Antwort startet direkt deine nächste Runde.',
       ],
     },
