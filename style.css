@@ -540,7 +540,9 @@ body.light-mode::before {
   padding: clamp(24px, 4vw, 42px);
   display: flex;
   flex-direction: column;
+  align-items: center;
   gap: 18px;
+  text-align: center;
   animation: panelIn 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
@@ -563,7 +565,7 @@ body.light-mode::before {
   font-size: clamp(1.35rem, 2.7vw, 2rem);
   font-weight: 900;
   line-height: 1.1;
-  padding-right: 40px;
+  padding: 0 40px;
 }
 
 .info-panel__text,
@@ -571,6 +573,7 @@ body.light-mode::before {
   color: var(--text-muted);
   font-size: clamp(0.9rem, 1.35vw, 1.05rem);
   line-height: 1.6;
+  max-width: 58ch;
 }
 
 .info-panel__greeting {
@@ -606,10 +609,38 @@ body.light-mode::before {
   place-items: center;
   border: 1px solid rgba(238,238,255,0.18);
   background:
-    radial-gradient(circle at 34% 28%, rgba(255,255,255,0.18), transparent 24%),
-    linear-gradient(135deg, rgba(91,108,249,0.18), rgba(34,215,255,0.10));
-  color: rgba(232,232,245,0.42);
+    radial-gradient(circle at 50% 33%, rgba(255,255,255,0.95) 0 12%, transparent 13%),
+    radial-gradient(ellipse at 50% 76%, rgba(255,255,255,0.86) 0 23%, transparent 24%),
+    linear-gradient(135deg, rgba(91,108,249,0.34), rgba(34,215,255,0.18));
   box-shadow: inset 0 0 18px rgba(255,255,255,0.06), 0 0 22px rgba(91,108,249,0.14);
+}
+
+.info-person__photo--one {
+  background:
+    radial-gradient(circle at 50% 33%, #ffe4ee 0 12%, transparent 13%),
+    radial-gradient(ellipse at 50% 76%, #ff8db3 0 23%, transparent 24%),
+    linear-gradient(135deg, rgba(244,63,94,0.42), rgba(91,108,249,0.22));
+}
+
+.info-person__photo--two {
+  background:
+    radial-gradient(circle at 50% 33%, #e0f7ff 0 12%, transparent 13%),
+    radial-gradient(ellipse at 50% 76%, #38bdf8 0 23%, transparent 24%),
+    linear-gradient(135deg, rgba(56,189,248,0.38), rgba(20,184,166,0.18));
+}
+
+.info-person__photo--three {
+  background:
+    radial-gradient(circle at 50% 33%, #f4e8ff 0 12%, transparent 13%),
+    radial-gradient(ellipse at 50% 76%, #a78bfa 0 23%, transparent 24%),
+    linear-gradient(135deg, rgba(167,139,250,0.42), rgba(34,215,255,0.16));
+}
+
+.info-person__photo--four {
+  background:
+    radial-gradient(circle at 50% 33%, #fff7ed 0 12%, transparent 13%),
+    radial-gradient(ellipse at 50% 76%, #f59e0b 0 23%, transparent 24%),
+    linear-gradient(135deg, rgba(245,158,11,0.36), rgba(91,108,249,0.18));
 }
 
 @media (max-width: 680px) {
@@ -770,15 +801,23 @@ body.air-hockey-transition .air-hockey-field {
 .air-hockey-field__goal {
   position: absolute;
   top: 50%;
-  width: 4px;
+  width: 8px;
   height: 36%;
+  border-radius: 999px;
   background: rgba(238, 238, 255, 0.82);
   box-shadow: 0 0 16px rgba(238, 238, 255, 0.42);
   transform: translateY(-50%) scaleY(0);
 }
 
-.air-hockey-field__goal--left { left: 0; }
-.air-hockey-field__goal--right { right: 0; }
+.air-hockey-field__goal--left {
+  left: 0;
+  box-shadow: 0 0 20px rgba(244,63,94,0.58), 0 0 44px rgba(244,63,94,0.24);
+}
+
+.air-hockey-field__goal--right {
+  right: 0;
+  box-shadow: 0 0 20px rgba(56,189,248,0.58), 0 0 44px rgba(56,189,248,0.24);
+}
 
 body.air-hockey-transition .air-hockey-field__center-line,
 .air-hockey-field--active .air-hockey-field__center-line {
@@ -799,42 +838,106 @@ body.air-hockey-transition .air-hockey-field__goal,
   transition: transform 0.62s 0.2s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+.air-hockey-field--win-left::before {
+  animation: airHockeyGoalGlowRed 1.05s ease;
+}
+
+.air-hockey-field--win-right::after {
+  animation: airHockeyGoalGlowBlue 1.05s ease;
+}
+
+.air-hockey-field--win-left {
+  animation: airHockeyFieldGlowRed 1.05s ease;
+}
+
+.air-hockey-field--win-right {
+  animation: airHockeyFieldGlowBlue 1.05s ease;
+}
+
 .bubble--air-puck {
   z-index: 2;
   gap: 0;
   cursor: default;
+  border-radius: 50%;
   background:
-    radial-gradient(circle at 35% 28%, rgba(255,255,255,0.42), rgba(255,255,255,0.08) 24%, transparent 25%),
-    radial-gradient(circle at 50% 55%, rgba(255,255,255,0.16), rgba(91,108,249,0.16) 42%, rgba(13,13,26,0.92) 76%) !important;
-  border: 2px solid rgba(238,238,255,0.34) !important;
+    radial-gradient(circle at 38% 28%, rgba(255,255,255,0.72), rgba(255,255,255,0.18) 17%, transparent 18%),
+    radial-gradient(circle at 50% 50%, rgba(125,249,255,0.34), rgba(91,108,249,0.16) 42%, rgba(4,8,20,0.96) 74%) !important;
+  border: 2px solid rgba(166,245,255,0.72) !important;
   box-shadow:
-    0 0 26px rgba(91,108,249,0.22),
-    inset 0 0 18px rgba(255,255,255,0.08) !important;
+    0 0 18px rgba(56,189,248,0.46),
+    0 0 36px rgba(91,108,249,0.28),
+    inset 0 0 10px rgba(255,255,255,0.18),
+    inset 0 0 24px rgba(56,189,248,0.20) !important;
 }
 
 .bubble--air-mallet {
   z-index: 3;
   gap: 0;
   cursor: grab;
+  border-radius: 50%;
   background:
-    radial-gradient(circle at 36% 28%, rgba(255,255,255,0.46), rgba(255,255,255,0.10) 22%, transparent 23%),
+    radial-gradient(circle at 50% 44%, rgba(255,255,255,0.18), transparent 33%),
     radial-gradient(circle at 50% 56%, rgba(238,238,255,0.18), rgba(13,13,26,0.92) 68%) !important;
-  border: 2px solid rgba(238,238,255,0.42) !important;
+  border: 2px solid rgba(238,238,255,0.38) !important;
   box-shadow:
     0 0 30px rgba(91,108,249,0.26),
     inset 0 0 20px rgba(255,255,255,0.10) !important;
 }
 
+.bubble--air-puck::before,
+.bubble--air-mallet::before,
+.bubble--air-mallet::after {
+  content: '';
+  position: absolute;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.bubble--air-puck::before {
+  width: 44%;
+  height: 44%;
+  border: 2px solid rgba(238,238,255,0.72);
+  background: radial-gradient(circle, rgba(238,238,255,0.55), rgba(238,238,255,0.08) 58%, transparent 62%);
+  box-shadow: 0 0 12px rgba(238,238,255,0.58), inset 0 0 10px rgba(238,238,255,0.18);
+}
+
+.bubble--air-mallet::before {
+  width: 58%;
+  height: 58%;
+  border: 2px solid rgba(255,255,255,0.56);
+  background: radial-gradient(circle at 50% 42%, rgba(255,255,255,0.30), rgba(255,255,255,0.07) 60%, transparent 62%);
+  box-shadow: inset 0 0 18px rgba(255,255,255,0.10);
+}
+
+.bubble--air-mallet::after {
+  width: 22%;
+  height: 22%;
+  background: rgba(255,255,255,0.72);
+  box-shadow: 0 0 12px rgba(255,255,255,0.48);
+}
+
 .bubble--air-mallet-left {
+  background:
+    radial-gradient(circle at 38% 30%, rgba(255,255,255,0.42), transparent 20%),
+    radial-gradient(circle at 50% 54%, rgba(244,63,94,0.62), rgba(127,29,29,0.74) 55%, rgba(18,8,18,0.96) 78%) !important;
+  border-color: rgba(251,113,133,0.76) !important;
   box-shadow:
-    0 0 32px rgba(244,63,94,0.34),
-    inset 0 0 20px rgba(255,255,255,0.10) !important;
+    0 0 20px rgba(244,63,94,0.62),
+    0 0 46px rgba(244,63,94,0.34),
+    inset 0 0 20px rgba(255,255,255,0.13) !important;
 }
 
 .bubble--air-mallet-right {
+  background:
+    radial-gradient(circle at 38% 30%, rgba(255,255,255,0.42), transparent 20%),
+    radial-gradient(circle at 50% 54%, rgba(56,189,248,0.68), rgba(29,78,216,0.76) 55%, rgba(5,12,30,0.96) 78%) !important;
+  border-color: rgba(125,211,252,0.78) !important;
   box-shadow:
-    0 0 32px rgba(56,189,248,0.34),
-    inset 0 0 20px rgba(255,255,255,0.10) !important;
+    0 0 20px rgba(56,189,248,0.66),
+    0 0 46px rgba(56,189,248,0.34),
+    inset 0 0 20px rgba(255,255,255,0.13) !important;
 }
 
 .bubble--air-puck .bubble__icon,
@@ -885,10 +988,14 @@ body.light-mode .air-hockey-score {
 
 .air-hockey-score__side:first-child {
   color: #fb7185;
+  background: rgba(244,63,94,0.13);
+  box-shadow: inset 0 0 18px rgba(244,63,94,0.14);
 }
 
 .air-hockey-score__side:last-child {
   color: #38bdf8;
+  background: rgba(56,189,248,0.13);
+  box-shadow: inset 0 0 18px rgba(56,189,248,0.14);
 }
 
 .air-hockey-score__side--flash {
@@ -908,6 +1015,135 @@ body.light-mode .air-hockey-score {
 @keyframes scoreFlash {
   0%, 100% { transform: scale(1); }
   45% { transform: scale(1.18); background: rgba(238,238,255,0.22); }
+}
+
+.air-hockey-winner {
+  position: fixed;
+  inset: 0;
+  z-index: 65;
+  opacity: 0;
+  pointer-events: none;
+  color: #fff;
+  font-size: clamp(1rem, 2.65vw, 2rem);
+  font-weight: 950;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  text-align: center;
+}
+
+.air-hockey-winner__text {
+  position: absolute;
+  top: 50%;
+  display: inline-grid;
+  place-items: center;
+  min-width: clamp(170px, 24vw, 340px);
+  min-height: clamp(48px, 7vw, 78px);
+  padding: clamp(12px, 1.6vw, 20px) clamp(22px, 3vw, 42px);
+  border: 1px solid rgba(238,238,255,0.28);
+  border-radius: 999px;
+  background: rgba(8, 8, 20, 0.68);
+  box-shadow: 0 18px 60px rgba(0,0,0,0.42);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  white-space: nowrap;
+}
+
+.air-hockey-winner__text--left {
+  left: 25%;
+  transform: translate(-50%, -50%) rotate(90deg) scale(0.84);
+}
+
+.air-hockey-winner__text--right {
+  left: 75%;
+  transform: translate(-50%, -50%) rotate(-90deg) scale(0.84);
+}
+
+.air-hockey-winner--left {
+  color: #ffe4e9;
+  text-shadow: 0 0 18px rgba(244,63,94,0.88);
+}
+
+.air-hockey-winner--right {
+  color: #e0f7ff;
+  text-shadow: 0 0 18px rgba(56,189,248,0.88);
+}
+
+.air-hockey-winner--show {
+  animation: airHockeyWinnerPop 1.05s ease;
+}
+
+@keyframes airHockeyGoalGlowRed {
+  0%, 100% {
+    background: linear-gradient(90deg, rgba(244,63,94,0.18), transparent);
+    box-shadow: 0 0 24px rgba(238, 238, 255, 0.12);
+  }
+  28%, 72% {
+    background: linear-gradient(90deg, rgba(244,63,94,0.58), rgba(244,63,94,0.18), transparent);
+    box-shadow: 0 0 38px rgba(244,63,94,0.58), inset 0 0 42px rgba(244,63,94,0.20);
+  }
+}
+
+@keyframes airHockeyGoalGlowBlue {
+  0%, 100% {
+    background: linear-gradient(270deg, rgba(56,189,248,0.18), transparent);
+    box-shadow: 0 0 24px rgba(238, 238, 255, 0.12);
+  }
+  28%, 72% {
+    background: linear-gradient(270deg, rgba(56,189,248,0.62), rgba(56,189,248,0.18), transparent);
+    box-shadow: 0 0 38px rgba(56,189,248,0.58), inset 0 0 42px rgba(56,189,248,0.20);
+  }
+}
+
+@keyframes airHockeyWinnerPop {
+  0% { opacity: 0; }
+  22%, 70% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+.air-hockey-winner--show .air-hockey-winner__text--left {
+  animation: airHockeyWinnerTextLeft 1.05s ease;
+}
+
+.air-hockey-winner--show .air-hockey-winner__text--right {
+  animation: airHockeyWinnerTextRight 1.05s ease;
+}
+
+@keyframes airHockeyWinnerTextLeft {
+  0% { transform: translate(-50%, -50%) rotate(90deg) scale(0.84); }
+  22%, 70% { transform: translate(-50%, -50%) rotate(90deg) scale(1); }
+  100% { transform: translate(-50%, -50%) rotate(90deg) scale(1.08); }
+}
+
+@keyframes airHockeyWinnerTextRight {
+  0% { transform: translate(-50%, -50%) rotate(-90deg) scale(0.84); }
+  22%, 70% { transform: translate(-50%, -50%) rotate(-90deg) scale(1); }
+  100% { transform: translate(-50%, -50%) rotate(-90deg) scale(1.08); }
+}
+
+@keyframes airHockeyFieldGlowRed {
+  0%, 100% {
+    background:
+      linear-gradient(90deg, rgba(91,108,249,0.10), transparent 28%, transparent 72%, rgba(20,184,166,0.10)),
+      rgba(255, 255, 255, 0.018);
+  }
+  28%, 72% {
+    background:
+      linear-gradient(90deg, rgba(244,63,94,0.36), rgba(244,63,94,0.12) 38%, transparent 58%, rgba(20,184,166,0.10)),
+      rgba(255, 255, 255, 0.018);
+  }
+}
+
+@keyframes airHockeyFieldGlowBlue {
+  0%, 100% {
+    background:
+      linear-gradient(90deg, rgba(91,108,249,0.10), transparent 28%, transparent 72%, rgba(20,184,166,0.10)),
+      rgba(255, 255, 255, 0.018);
+  }
+  28%, 72% {
+    background:
+      linear-gradient(90deg, rgba(91,108,249,0.10), transparent 42%, rgba(56,189,248,0.12) 62%, rgba(56,189,248,0.38)),
+      rgba(255, 255, 255, 0.018);
+  }
 }
 
 .air-hockey-home {

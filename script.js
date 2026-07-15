@@ -183,6 +183,7 @@ let airHockeyFieldEl = null;
 let airHockeyScoreEl = null;
 let airHockeyHomeBtn = null;
 let airHockeyConfirmEl = null;
+let airHockeyWinnerEl = null;
 let airHockeyMusicAudio = null;
 let airHockeyMusicSrc = null;
 let airHockeyPuckAudio = null;
@@ -819,10 +820,12 @@ function removeAirHockeyField() {
   airHockeyScoreEl?.remove();
   airHockeyHomeBtn?.remove();
   airHockeyConfirmEl?.remove();
+  airHockeyWinnerEl?.remove();
   airHockeyFieldEl = null;
   airHockeyScoreEl = null;
   airHockeyHomeBtn = null;
   airHockeyConfirmEl = null;
+  airHockeyWinnerEl = null;
 }
 
 function updateAirHockeyPhysics() {
@@ -856,10 +859,12 @@ function updateAirHockeyPhysics() {
     const maxX = arenaW - puck.r - SAFE_PADDING;
     const minY = puck.r + SAFE_PADDING;
     const maxY = arenaH - puck.r - SAFE_PADDING;
-    const inGoal = puck.y >= goal.top && puck.y <= goal.bottom;
+    const fullyInsideGoal = puck.y - puck.r >= goal.top && puck.y + puck.r <= goal.bottom;
+    const crossedLeftGoal = puck.x - puck.r <= SAFE_PADDING;
+    const crossedRightGoal = puck.x + puck.r >= arenaW - SAFE_PADDING;
 
     if (puck.x < minX) {
-      if (inGoal) {
+      if (fullyInsideGoal && crossedLeftGoal) {
         scoreAirHockeyPoint('right');
       } else {
         puck.x = minX;
@@ -868,7 +873,7 @@ function updateAirHockeyPhysics() {
       }
     }
     if (puck.x > maxX) {
-      if (inGoal) {
+      if (fullyInsideGoal && crossedRightGoal) {
         scoreAirHockeyPoint('left');
       } else {
         puck.x = maxX;
@@ -946,6 +951,7 @@ function scoreAirHockeyPoint(side) {
   airHockeyRoundLocked = true;
   airHockeyScores[side] += 1;
   updateAirHockeyScore(side);
+  flashAirHockeySide(side, 'Tor!');
   window.TaurusAudio?.playKey?.('hub', 'air_hockey_goal');
 
   const hasWinner = airHockeyScores[side] >= AIR_HOCKEY_SCORE_TO_WIN;
@@ -962,6 +968,7 @@ function scoreAirHockeyPoint(side) {
 
 function resetAirHockeyMatch(winnerSide) {
   updateAirHockeyScore(winnerSide, true);
+  flashAirHockeySide(winnerSide, `${airHockeySideLabel(winnerSide)} gewinnt`);
   window.setTimeout(() => {
     airHockeyScores = { left: 0, right: 0 };
     updateAirHockeyScore();
@@ -997,13 +1004,40 @@ function resetAirHockeyPucks() {
 function updateAirHockeyScore(lastScoredSide = null, showWinner = false) {
   if (!airHockeyScoreEl) return;
   const message = showWinner
-    ? `${lastScoredSide === 'left' ? 'Links' : 'Rechts'} gewinnt`
+    ? `${airHockeySideLabel(lastScoredSide)} gewinnt`
     : 'Best of 3';
   airHockeyScoreEl.innerHTML = `
     <span class="air-hockey-score__side ${lastScoredSide === 'left' ? 'air-hockey-score__side--flash' : ''}">${airHockeyScores.left}</span>
     <span class="air-hockey-score__meta">${message}</span>
     <span class="air-hockey-score__side ${lastScoredSide === 'right' ? 'air-hockey-score__side--flash' : ''}">${airHockeyScores.right}</span>
   `;
+}
+
+function airHockeySideLabel(side) {
+  return side === 'left' ? 'Rot' : 'Blau';
+}
+
+function flashAirHockeySide(side, label) {
+  if (!airHockeyFieldEl) return;
+  airHockeyFieldEl.classList.remove('air-hockey-field--win-left', 'air-hockey-field--win-right');
+  airHockeyFieldEl.classList.add(side === 'left' ? 'air-hockey-field--win-left' : 'air-hockey-field--win-right');
+
+  if (!airHockeyWinnerEl) {
+    airHockeyWinnerEl = document.createElement('div');
+    airHockeyWinnerEl.className = 'air-hockey-winner';
+    airHockeyWinnerEl.setAttribute('aria-live', 'polite');
+    document.body.appendChild(airHockeyWinnerEl);
+  }
+  airHockeyWinnerEl.innerHTML = `
+    <span class="air-hockey-winner__text air-hockey-winner__text--left">${label}</span>
+    <span class="air-hockey-winner__text air-hockey-winner__text--right">${label}</span>
+  `;
+  airHockeyWinnerEl.className = `air-hockey-winner air-hockey-winner--${side} air-hockey-winner--show`;
+
+  window.setTimeout(() => {
+    airHockeyFieldEl?.classList.remove('air-hockey-field--win-left', 'air-hockey-field--win-right');
+    airHockeyWinnerEl?.classList.remove('air-hockey-winner--show');
+  }, 1050);
 }
 
 function showAirHockeyExitConfirm() {
