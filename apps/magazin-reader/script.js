@@ -41,16 +41,20 @@ const MAG_STATS_LOG_ENDPOINT = 'magazine-reading-log.jsonl';
  * needs much more bitmap detail. Therefore we do NOT rely on DPR alone.
  *
  * Render target:
- *   At least 3x CSS resolution per PDF page for sharp 70" display output.
+ *   At least 4x CSS resolution per PDF page for sharp 70" display output.
  *   HiDPI browser DPR is also respected when it is higher.
  *
  * Safety cap:
- *   Each canvas is limited to 12 megapixels to avoid GPU upload stalls and
+ *   Each canvas is limited to 16 megapixels to avoid GPU upload stalls and
  *   browser canvas limits when four players render pages at the same time.
+ *   Only pages near the current spread stay rendered; older canvases are
+ *   released so long reading sessions do not degrade into blank pages.
  */
-const PDF_RENDER_QUALITY = 3;
-const PDF_MAX_CANVAS_PIXELS = 12_000_000;
-const PDF_RENDER_CONCURRENCY = 2;
+const PDF_RENDER_QUALITY = 4;
+const PDF_MAX_CANVAS_PIXELS = 16_000_000;
+const PDF_RENDER_CONCURRENCY = 1;
+const RENDERED_PAGE_KEEP_BEHIND = 3;
+const RENDERED_PAGE_KEEP_AHEAD = 5;
 const RESIZE_RERENDER_DELAY = 180;
 const MIN_ZOOM = 1;
 const MAX_ZOOM = 4;
@@ -78,7 +82,9 @@ const zones = {};
     lastAreaH:      0,
     pageFlip:       null,
     renderedPages: new Set(),
+    renderedPageQuality: new Map(),
     pageRenderSerials: new Map(),
+    zoomRerenderTimer: null,
     readingSession: null,
   };
 });
@@ -139,9 +145,11 @@ function getZoneLocalPoint(zoneNum, clientX, clientY) {
   };
 }
 
-function enqueuePdfRender(task) {
+function enqueuePdfRender(task, priority = false) {
   return new Promise((resolve, reject) => {
-    pdfRenderQueue.push({ task, resolve, reject });
+    const item = { task, resolve, reject };
+    if (priority) pdfRenderQueue.unshift(item);
+    else pdfRenderQueue.push(item);
     drainPdfRenderQueue();
   });
 }
@@ -212,7 +220,10 @@ function destroyPageFlip(zoneNum) {
   }
   z.pageFlip = null;
   z.renderedPages.clear();
+  z.renderedPageQuality.clear();
   z.pageRenderSerials.clear();
+  clearTimeout(z.zoomRerenderTimer);
+  z.zoomRerenderTimer = null;
 
   const pages = ensureFlipPages(zoneNum);
   if (pages) {
@@ -232,7 +243,7 @@ function resetZoom(zoneNum) {
   applyZoomTransform(zoneNum);
 }
 
-async function renderPdfSliceToCanvas(page, slice, canvas, cssW, cssH, shouldApply = () => true) {
+async function renderPdfSliceToCanvas(page, slice, canvas, cssW, cssH, shouldApply = () => true, priority = true, renderQuality = null) {
   const targetCssW = Math.max(1, Math.floor(cssW));
   const targetCssH = Math.max(1, Math.floor(cssH));
   const unscaled = page.getViewport({ scale: 1 });
@@ -241,7 +252,7 @@ async function renderPdfSliceToCanvas(page, slice, canvas, cssW, cssH, shouldApp
   const sliceW = slice === 'full' ? unscaled.width : unscaled.width / 2;
   const sliceH = unscaled.height;
 
-  let quality = Math.max(PDF_RENDER_QUALITY, window.devicePixelRatio || 1);
+  let quality = Math.max(renderQuality || PDF_RENDER_QUALITY, window.devicePixelRatio || 1);
   const displayScale = Math.min(targetCssW / sliceW, targetCssH / sliceH);
   let renderScale = displayScale * quality;
   let fullW = Math.floor(unscaled.width * renderScale);
@@ -278,7 +289,7 @@ async function renderPdfSliceToCanvas(page, slice, canvas, cssW, cssH, shouldApp
     viewport: renderViewport,
     intent: 'display',
     background: 'rgb(255,255,255)',
-  }).promise);
+  }).promise, priority);
   if (!shouldApply()) {
     releaseBuffer();
     return false;
@@ -636,7 +647,7 @@ async function getMagazineCoverDataUrl(mag) {
         viewport: renderViewport,
         intent: 'display',
         background: 'rgb(255,255,255)',
-      }).promise);
+      }).promise, false);
 
       const cover = document.createElement('canvas');
       cover.width = targetW;
@@ -1009,6 +1020,7 @@ async function setupPageFlipBook(zoneNum, startPage = zones[zoneNum].currentPage
   const didRender = await renderPage(zoneNum, targetPage);
   renderPage(zoneNum, targetPage + 1);
   renderPage(zoneNum, targetPage - 1);
+  pruneRenderedPages(zoneNum, targetPage);
   return didRender;
 }
 
@@ -1018,6 +1030,57 @@ async function renderNeighborPages(zoneNum, pageNum) {
   await renderPage(zoneNum, pageNum - 1);
   await renderPage(zoneNum, pageNum + 2);
   await renderPage(zoneNum, pageNum + 3);
+  pruneRenderedPages(zoneNum, pageNum);
+}
+
+function releaseRenderedPage(zoneNum, pageNum) {
+  const z = zones[zoneNum];
+  const pageEl = getBookPageElement(zoneNum, pageNum);
+  const canvas = pageEl?.querySelector('.flip-canvas--book');
+  if (canvas) {
+    canvas.width = 1;
+    canvas.height = 1;
+    const ctx = canvas.getContext('2d', { alpha: false });
+    if (ctx) {
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, 1, 1);
+    }
+  }
+  z.renderedPages.delete(pageNum);
+  z.renderedPageQuality.delete(pageNum);
+  z.pageRenderSerials.set(pageNum, (z.pageRenderSerials.get(pageNum) || 0) + 1);
+}
+
+function pruneRenderedPages(zoneNum, centerPage = zones[zoneNum].currentPage) {
+  const z = zones[zoneNum];
+  const minPage = Math.max(1, centerPage - RENDERED_PAGE_KEEP_BEHIND);
+  const maxPage = Math.min(z.totalPages, centerPage + RENDERED_PAGE_KEEP_AHEAD);
+
+  Array.from(z.renderedPages).forEach((pageNum) => {
+    if (pageNum < minPage || pageNum > maxPage) releaseRenderedPage(zoneNum, pageNum);
+  });
+  z.pdfDoc?.cleanup?.();
+}
+
+function getRequiredRenderQuality(zoneNum) {
+  const z = zones[zoneNum];
+  const zoomBoost = z.zoomScale > 1.01 ? Math.min(2.25, z.zoomScale) : 1;
+  return Math.max(PDF_RENDER_QUALITY, window.devicePixelRatio || 1) * zoomBoost;
+}
+
+function scheduleZoomQualityRender(zoneNum) {
+  const z = zones[zoneNum];
+  clearTimeout(z.zoomRerenderTimer);
+  if (z.mode !== 'reading' || !z.pdfDoc) return;
+
+  z.zoomRerenderTimer = setTimeout(async () => {
+    if (z.mode !== 'reading' || !z.pdfDoc || z.isFlipping) return;
+    z.renderedPages.delete(z.currentPage);
+    z.renderedPages.delete(z.currentPage + 1);
+    await renderPage(zoneNum, z.currentPage);
+    await renderPage(zoneNum, z.currentPage + 1);
+    pruneRenderedPages(zoneNum);
+  }, 160);
 }
 
 function getNextBookPage(zoneNum, direction) {
@@ -1029,6 +1092,22 @@ function getNextBookPage(zoneNum, direction) {
   return hasCover && z.currentPage <= 2 ? 1 : Math.max(1, z.currentPage - 2);
 }
 
+function shouldInvertReaderNavigation(zoneNum) {
+  return ACTIVE_ZONES.length === 2 && zoneNum === 1;
+}
+
+function directionFromHorizontalDelta(zoneNum, dx) {
+  const direction = dx < 0 ? 'next' : 'prev';
+  if (!shouldInvertReaderNavigation(zoneNum)) return direction;
+  return direction === 'next' ? 'prev' : 'next';
+}
+
+function directionFromTap(zoneNum, tapX, areaW) {
+  const direction = tapX < areaW / 2 ? 'prev' : 'next';
+  if (!shouldInvertReaderNavigation(zoneNum)) return direction;
+  return direction === 'next' ? 'prev' : 'next';
+}
+
 /**
  * Render one PDF page into one StPageFlip page.
  */
@@ -1037,16 +1116,30 @@ async function renderPage(zoneNum, pageNum) {
   if (!z.pdfDoc) return false;
 
   if (pageNum < 1 || pageNum > z.totalPages) return false;
-  if (z.renderedPages.has(pageNum)) return true;
   const virtualPage = z.virtualPages[pageNum - 1];
   if (!virtualPage) return false;
+
+  const existingPageEl = getBookPageElement(zoneNum, pageNum);
+  const existingCanvas = existingPageEl?.querySelector('.flip-canvas--book') || null;
+  const requiredQuality = getRequiredRenderQuality(zoneNum);
+  const existingQuality = z.renderedPageQuality.get(pageNum) || 0;
+  if (
+    z.renderedPages.has(pageNum)
+    && existingCanvas
+    && existingCanvas.width > 1
+    && existingCanvas.height > 1
+    && existingQuality >= requiredQuality * 0.98
+  ) {
+    return true;
+  }
+  z.renderedPages.delete(pageNum);
 
   const renderId = (z.pageRenderSerials.get(pageNum) || 0) + 1;
   z.pageRenderSerials.set(pageNum, renderId);
 
-  const pageEl = getBookPageElement(zoneNum, pageNum);
+  const pageEl = existingPageEl;
   const pageInner = pageEl?.querySelector('.flip-book-page__inner');
-  const canvas = pageEl?.querySelector('.flip-canvas--book') || null;
+  const canvas = existingCanvas;
   if (!pageEl || !pageInner || !canvas) return false;
 
   const settings = z.pageFlip?.getSettings?.();
@@ -1062,11 +1155,14 @@ async function renderPage(zoneNum, pageNum) {
     canvas,
     pageW,
     pageH,
-    () => z.pageRenderSerials.get(pageNum) === renderId && !!z.pdfDoc
+    () => z.pageRenderSerials.get(pageNum) === renderId && !!z.pdfDoc,
+    true,
+    requiredQuality
   );
   if (!didRender || z.pageRenderSerials.get(pageNum) !== renderId || !z.pdfDoc) return false;
 
   z.renderedPages.add(pageNum);
+  z.renderedPageQuality.set(pageNum, requiredQuality);
   applyZoomTransform(zoneNum);
   return true;
 }
@@ -1116,11 +1212,20 @@ async function flipPage(zoneNum, direction) {
   if (newPage < 1 || newPage > z.totalPages) return;
 
   z.isFlipping = true;
-  await renderPage(zoneNum, newPage);
+  const didRenderPrimary = await renderPage(zoneNum, newPage);
   await renderPage(zoneNum, newPage + 1);
+  if (!didRenderPrimary) {
+    z.isFlipping = false;
+    showOverlay(zoneNum, true, 'Seite konnte nicht gerendert werden.\nBitte erneut versuchen.');
+    window.setTimeout(() => hideOverlay(zoneNum), 1400);
+    return;
+  }
   if (direction === 'next') z.pageFlip?.flipNext();
   else z.pageFlip?.flipPrev();
-  setTimeout(() => { z.isFlipping = false; }, 720);
+  setTimeout(() => {
+    z.isFlipping = false;
+    pruneRenderedPages(zoneNum);
+  }, 720);
 }
 
 /* ── Swipe / tap detection ───────────────────────────────────────────────── */
@@ -1256,7 +1361,11 @@ function wireFlipArea(zoneNum) {
     }
 
     z.gesture = null;
-    if (!start || hadGesture) return;
+    if (hadGesture) {
+      scheduleZoomQualityRender(zoneNum);
+      return;
+    }
+    if (!start) return;
 
     const local = getZoneLocalPoint(zoneNum, e.clientX, e.clientY);
     const dx = local.x - start.x;
@@ -1267,8 +1376,7 @@ function wireFlipArea(zoneNum) {
     if (z.isFlipping) return;
 
     if (Math.abs(dx) > Math.abs(dy) && (Math.abs(dx) > 26 || (Math.abs(dx) > 16 && dt < 180))) {
-      if (dx < 0) flipPage(zoneNum, 'next');
-      else flipPage(zoneNum, 'prev');
+      flipPage(zoneNum, directionFromHorizontalDelta(zoneNum, dx));
       return;
     }
 
@@ -1282,8 +1390,7 @@ function wireFlipArea(zoneNum) {
       z.lastTapAt = now;
       const rect = area.getBoundingClientRect();
       const tapX = getZoneLocalPoint(zoneNum, e.clientX, e.clientY).x;
-      if (tapX < rect.width / 2) flipPage(zoneNum, 'prev');
-      else flipPage(zoneNum, 'next');
+      flipPage(zoneNum, directionFromTap(zoneNum, tapX, rect.width));
     }
   });
 
@@ -1291,7 +1398,11 @@ function wireFlipArea(zoneNum) {
     const z = zones[zoneNum];
     starts.delete(e.pointerId);
     z.activePointers.delete(e.pointerId);
-    if (!z.activePointers.size) z.gesture = null;
+    if (!z.activePointers.size) {
+      const hadGesture = !!z.gesture;
+      z.gesture = null;
+      if (hadGesture) scheduleZoomQualityRender(zoneNum);
+    }
   };
 
   area.addEventListener('pointercancel', clearPointer);
