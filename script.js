@@ -722,8 +722,9 @@ function enterAirHockeyMode() {
   airHockeyScores = { left: 0, right: 0 };
   airHockeyRoundLocked = false;
 
-  buildAirHockeyField();
   document.body.classList.add('air-hockey-transition');
+  measureArena();
+  buildAirHockeyField();
   fadeHubMusicTo(0, 700);
   startAirHockeyMusic();
   setupAirHockeyActors();
