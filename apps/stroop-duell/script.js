@@ -1,10 +1,15 @@
 'use strict';
 
-const TOTAL_ROUNDS = 20;
-const ROUND_MS = 5000;
+const ROUNDS_PER_LEVEL = 10;
+const LEVELS = [
+  { name: 'Level 1', label: 'Einstieg', roundMs: 3000, swapButtons: false, colorButtons: false, voiceKey: 'level_1_voice' },
+  { name: 'Level 2', label: 'Zeitdruck', roundMs: 2000, swapButtons: false, colorButtons: false, voiceKey: 'level_2_voice' },
+  { name: 'Level 3', label: 'Vertauscht', roundMs: 1500, swapButtons: true, colorButtons: false, voiceKey: 'level_3_voice' },
+  { name: 'Level 4', label: 'Interferenz', roundMs: 1200, swapButtons: true, colorButtons: true, voiceKey: 'level_4_voice' },
+];
+const TOTAL_ROUNDS = LEVELS.length * ROUNDS_PER_LEVEL;
 const PERSONAL_COUNTDOWN_FROM = 3;
 const NAME_MIN_POINTS = 4;
-const DIFFICULTY_ROUND = 10;
 const RESULT_INFO_MUSIC_DUCK_VOLUME = 0.2;
 const RESULT_INFO_MUSIC_DUCK_FADE_MS = 650;
 const RESULT_INFO_MUSIC_RESTORE_FADE_MS = 900;
@@ -13,6 +18,18 @@ let resultInfoAudio = null;
 let resultInfoAutoPlayed = false;
 let resultInfoAutoTimer = null;
 let tickAudio = null;
+let roundInterval = null;
+let roundTimeout = null;
+let startCountdownTimer = null;
+let nextRoundTimer = null;
+let gameState = {
+  phase: 'waiting',
+  currentRound: 0,
+  prompt: null,
+  roundStart: 0,
+  roundMs: LEVELS[0].roundMs,
+  announcedLevelIndex: -1,
+};
 
 function getStroopPlayerCount() {
   const fromRuntime = window.TaurusRuntime?.getPlayerCount?.();
@@ -53,13 +70,25 @@ PLAYERS.forEach(({ id }) => {
     roundStart: 0,
     countdownTimer: null,
     roundTimer: null,
+    answeredThisRound: false,
+    lastAnswerCorrect: false,
+    lastReactionTime: null,
+    score: 0,
     correct: 0,
+    wrong: 0,
+    missed: 0,
+    fastestBonuses: 0,
     total: 0,
     reactionTotal: 0,
+    correctReactionTotal: 0,
   };
 });
 
 const $id = (id) => document.getElementById(id);
+
+function clamp(value, min, max) {
+  return Math.max(min, Math.min(max, value));
+}
 
 function randomPrompt() {
   const word = COLORS[Math.floor(Math.random() * COLORS.length)];
@@ -79,6 +108,7 @@ function buildZone(player) {
     <div class="player" id="playerLabel${player.id}">
       <span class="player-num">${player.id}</span>
       <span class="player-name">Spieler ${player.id}</span>
+      <span class="score-chip" id="score${player.id}">0 Punkte</span>
     </div>
     <div class="word" id="word${player.id}">--</div>
     <div class="zone-actions">
@@ -202,6 +232,7 @@ function playerLabelMarkup(playerId) {
   return `
     <span class="player-num">${playerId}</span>
     <span class="player-name">${playerNameMarkup(playerId)}</span>
+    <span class="score-chip" id="score${playerId}">${formatScore(playerState[playerId]?.score || 0)} Punkte</span>
   `;
 }
 
@@ -314,13 +345,22 @@ function startGame() {
   PLAYERS.forEach(({ id }) => $id(`nameEntry${id}`)?.remove());
   resetGameRoundState();
   $id('sdTitle').textContent = 'Farben-Duell';
-  $id('roundInfo').textContent = 'Individuelle Runden';
+  $id('roundInfo').textContent = 'Gemeinsame Runden';
   window.TaurusAudio?.playKey?.('global', 'countdown');
-  PLAYERS.forEach(({ id }) => startPlayerCountdown(id));
+  startOpeningCountdown();
   updateCenterProgress();
 }
 
 function resetGameRoundState() {
+  clearGlobalTimers();
+  gameState = {
+    phase: 'waiting',
+    currentRound: 0,
+    prompt: null,
+    roundStart: 0,
+    roundMs: LEVELS[0].roundMs,
+    announcedLevelIndex: -1,
+  };
   PLAYERS.forEach(({ id }) => {
     const ps = playerState[id];
     clearTimers(id);
@@ -328,74 +368,140 @@ function resetGameRoundState() {
     ps.currentRound = 0;
     ps.prompt = null;
     ps.roundStart = 0;
+    ps.answeredThisRound = false;
+    ps.lastAnswerCorrect = false;
+    ps.lastReactionTime = null;
+    ps.score = 0;
     ps.correct = 0;
+    ps.wrong = 0;
+    ps.missed = 0;
+    ps.fastestBonuses = 0;
     ps.total = 0;
     ps.reactionTotal = 0;
+    ps.correctReactionTotal = 0;
     setZoneButtonsEnabled(id, false);
-    resetDifficultyButtons(id);
+    updateScoreChip(id);
+    resetRoundButtons(id);
     setZoneText(id, '--', 'Startet gleich');
     $id(`finished${id}`)?.classList.remove('player-finished--visible');
   });
 }
 
-function startPlayerCountdown(playerId) {
-  const ps = playerState[playerId];
-  clearTimers(playerId);
-  if (ps.currentRound >= TOTAL_ROUNDS) {
-    finishPlayer(playerId);
-    return;
-  }
-  if (ps.currentRound > 0) {
-    startPlayerRound(playerId);
-    return;
-  }
-  ps.phase = 'countdown';
-  setZoneButtonsEnabled(playerId, false);
-  resetDifficultyButtons(playerId);
+function startOpeningCountdown() {
+  clearGlobalTimers();
+  gameState.phase = 'countdown';
   let count = PERSONAL_COUNTDOWN_FROM;
-  setZoneText(playerId, String(count), `Runde ${ps.currentRound + 1} startet`);
-  ps.countdownTimer = setInterval(() => {
+  PLAYERS.forEach(({ id }) => {
+    playerState[id].phase = 'countdown';
+    setZoneButtonsEnabled(id, false);
+    resetRoundButtons(id);
+    setZoneText(id, String(count), 'Bereit machen');
+  });
+  $id('roundInfo').textContent = 'Start in';
+  $id('roundTimer').textContent = String(count);
+
+  startCountdownTimer = setInterval(() => {
     count -= 1;
     if (count <= 0) {
-      clearInterval(ps.countdownTimer);
-      ps.countdownTimer = null;
-      startPlayerRound(playerId);
+      clearInterval(startCountdownTimer);
+      startCountdownTimer = null;
+      startSharedRound();
     } else {
-      setZoneText(playerId, String(count), `Runde ${ps.currentRound + 1} startet`);
+      PLAYERS.forEach(({ id }) => setZoneText(id, String(count), 'Bereit machen'));
+      $id('roundTimer').textContent = String(count);
     }
   }, 1000);
 }
 
-function startPlayerRound(playerId) {
-  startTickLoop();
-  const ps = playerState[playerId];
-  ps.currentRound += 1;
-  ps.prompt = randomPrompt();
-  ps.phase = 'round';
-  ps.roundStart = performance.now();
-  setZoneButtonsEnabled(playerId, true);
-  applyDifficultyButtons(playerId);
-  const wordEl = $id(`word${playerId}`);
-  if (wordEl) {
-    wordEl.textContent = ps.prompt.word;
-    wordEl.style.color = ps.prompt.color;
-  }
-  updatePlayerTimer(playerId);
-  ps.roundTimer = setInterval(() => updatePlayerTimer(playerId), 50);
-  updateCenterProgress();
+function getLevelForRound(roundNum) {
+  const index = clamp(Math.ceil(roundNum / ROUNDS_PER_LEVEL) - 1, 0, LEVELS.length - 1);
+  return LEVELS[index];
 }
 
-function updatePlayerTimer(playerId) {
-  const ps = playerState[playerId];
-  const left = Math.max(0, ROUND_MS - (performance.now() - ps.roundStart));
-  const statusEl = $id(`status${playerId}`);
-  if (statusEl) statusEl.textContent = `${(left / 1000).toFixed(1)}s`;
-  if (left <= 0) {
-    clearInterval(ps.roundTimer);
-    ps.roundTimer = null;
-    recordAnswer(playerId, false, ROUND_MS, 'Zeit abgelaufen');
-    setTimeout(() => startPlayerCountdown(playerId), 180);
+function getLevelIndexForRound(roundNum) {
+  return clamp(Math.ceil(roundNum / ROUNDS_PER_LEVEL) - 1, 0, LEVELS.length - 1);
+}
+
+function maybeStartLevelIntro() {
+  const nextRound = gameState.currentRound + 1;
+  const levelIndex = getLevelIndexForRound(nextRound);
+  if (levelIndex === gameState.announcedLevelIndex) return false;
+
+  gameState.announcedLevelIndex = levelIndex;
+  gameState.phase = 'level-intro';
+  const level = LEVELS[levelIndex];
+  PLAYERS.forEach(({ id }) => {
+    const ps = playerState[id];
+    ps.phase = 'level-intro';
+    setZoneButtonsEnabled(id, false);
+    resetRoundButtons(id);
+    setZoneText(id, level.name, level.label);
+    showPointFeedback(id, level.name, 'neutral');
+  });
+  $id('roundInfo').textContent = level.label;
+  $id('roundTimer').textContent = level.name;
+  stopTickLoop();
+  window.TaurusAudio?.playKey?.('stroop-duell', level.voiceKey);
+  nextRoundTimer = window.setTimeout(() => {
+    nextRoundTimer = null;
+    if (gameState.phase === 'level-intro') startSharedRound();
+  }, 1100);
+  return true;
+}
+
+function startSharedRound() {
+  clearGlobalTimers();
+  if (gameState.currentRound >= TOTAL_ROUNDS) {
+    finishGame();
+    return;
   }
+  if (maybeStartLevelIntro()) return;
+
+  startTickLoop();
+  gameState.currentRound += 1;
+  const level = getLevelForRound(gameState.currentRound);
+  gameState.phase = 'round';
+  gameState.prompt = randomPrompt();
+  gameState.roundStart = performance.now();
+  gameState.roundMs = level.roundMs;
+
+  PLAYERS.forEach(({ id }) => {
+    const ps = playerState[id];
+    ps.phase = 'round';
+    ps.currentRound = gameState.currentRound;
+    ps.prompt = gameState.prompt;
+    ps.roundStart = gameState.roundStart;
+    ps.answeredThisRound = false;
+    ps.lastAnswerCorrect = false;
+    ps.lastReactionTime = null;
+    clearPointFeedback(id);
+    setZoneButtonsEnabled(id, true);
+    applyRoundButtons(id, level);
+    const wordEl = $id(`word${id}`);
+    if (wordEl) {
+      wordEl.textContent = gameState.prompt.word;
+      wordEl.style.color = gameState.prompt.color;
+    }
+    const statusEl = $id(`status${id}`);
+    if (statusEl) statusEl.textContent = 'Antwort wählen';
+  });
+
+  updateCenterProgress();
+  updateRoundTimer();
+  roundInterval = setInterval(updateRoundTimer, 50);
+  roundTimeout = setTimeout(() => completeRound('timeout'), level.roundMs + 20);
+}
+
+function updateRoundTimer() {
+  if (gameState.phase !== 'round') return;
+  const left = Math.max(0, gameState.roundMs - (performance.now() - gameState.roundStart));
+  $id('roundTimer').textContent = `${(left / 1000).toFixed(1)}s`;
+  PLAYERS.forEach(({ id }) => {
+    const ps = playerState[id];
+    if (ps.phase !== 'round' || ps.answeredThisRound) return;
+    const statusEl = $id(`status${id}`);
+    if (statusEl) statusEl.textContent = `${(left / 1000).toFixed(1)}s`;
+  });
 }
 
 function setZoneText(playerId, word, status) {
@@ -410,36 +516,107 @@ function setZoneText(playerId, word, status) {
 
 function submit(playerId, answerMatch) {
   const ps = playerState[playerId];
-  if (!ps || ps.phase !== 'round' || !ps.prompt) return;
-  const rt = Math.min(ROUND_MS, performance.now() - ps.roundStart);
-  const correct = answerMatch === ps.prompt.isMatch;
-  clearInterval(ps.roundTimer);
-  ps.roundTimer = null;
-  recordAnswer(playerId, correct, rt, correct ? 'Richtig' : 'Falsch');
-  setTimeout(() => startPlayerCountdown(playerId), 150);
+  if (!ps || gameState.phase !== 'round' || ps.phase !== 'round' || ps.answeredThisRound || !gameState.prompt) return;
+  const rt = Math.min(gameState.roundMs, performance.now() - gameState.roundStart);
+  const correct = answerMatch === gameState.prompt.isMatch;
+  recordAnswer(playerId, correct, rt, correct ? 'Richtig +1' : 'Falsch -1');
+  if (PLAYERS.every(({ id }) => playerState[id].answeredThisRound)) {
+    completeRound('answered');
+  }
 }
 
 function recordAnswer(playerId, correct, reactionTime, statusText) {
   const ps = playerState[playerId];
-  ps.phase = 'feedback';
+  ps.answeredThisRound = true;
+  ps.lastAnswerCorrect = correct;
+  ps.lastReactionTime = reactionTime;
   ps.total += 1;
   ps.reactionTotal += reactionTime;
-  if (correct) ps.correct += 1;
+  if (correct) {
+    ps.correct += 1;
+    ps.score += 1;
+    ps.correctReactionTotal += reactionTime;
+  } else {
+    ps.wrong += 1;
+    ps.score -= 1;
+  }
   setZoneButtonsEnabled(playerId, false);
+  updateScoreChip(playerId);
+  showPointFeedback(playerId, correct ? '+1 Punkt' : '-1 Punkt', correct ? 'positive' : 'negative');
   const statusEl = $id(`status${playerId}`);
   if (statusEl) statusEl.textContent = statusText;
   updateCenterProgress();
 }
 
-function finishPlayer(playerId) {
-  const ps = playerState[playerId];
-  ps.phase = 'done';
-  clearTimers(playerId);
-  setZoneButtonsEnabled(playerId, false);
-  setZoneText(playerId, '', `${ps.correct} / ${TOTAL_ROUNDS} richtig`);
-  $id(`finished${playerId}`)?.classList.add('player-finished--visible');
+function completeRound(reason = 'timeout') {
+  if (gameState.phase !== 'round') return;
+  gameState.phase = 'feedback';
+  clearGlobalTimers();
+
+  PLAYERS.forEach(({ id }) => {
+    const ps = playerState[id];
+    if (!ps.answeredThisRound) {
+      ps.answeredThisRound = true;
+      ps.phase = 'feedback';
+      ps.total += 1;
+      ps.missed += 1;
+      ps.score -= 1;
+      setZoneButtonsEnabled(id, false);
+      updateScoreChip(id);
+      showPointFeedback(id, '-1 Punkt', 'negative');
+      const statusEl = $id(`status${id}`);
+      if (statusEl) statusEl.textContent = 'Zu langsam';
+    } else {
+      ps.phase = 'feedback';
+    }
+  });
+
+  awardFastestBonus();
   updateCenterProgress();
-  if (PLAYERS.every((player) => playerState[player.id].phase === 'done')) finishGame();
+  nextRoundTimer = window.setTimeout(() => {
+    nextRoundTimer = null;
+    if (gameState.phase !== 'feedback') return;
+    if (gameState.currentRound >= TOTAL_ROUNDS) finishGame();
+    else startSharedRound();
+  }, reason === 'answered' ? 520 : 720);
+}
+
+function awardFastestBonus() {
+  const eligible = PLAYERS
+    .map(({ id }) => ({ id, state: playerState[id] }))
+    .filter(({ state }) => state.lastAnswerCorrect && state.lastReactionTime !== null);
+
+  const fastest = eligible.sort((a, b) => a.state.lastReactionTime - b.state.lastReactionTime)[0];
+  if (!fastest) return;
+  fastest.state.score += 0.5;
+  fastest.state.fastestBonuses += 1;
+  updateScoreChip(fastest.id);
+  showPointFeedback(fastest.id, '+1,5 schnellste!', 'bonus');
+  const statusEl = $id(`status${fastest.id}`);
+  if (statusEl) statusEl.textContent = 'Schnellste richtige';
+}
+
+function updateScoreChip(playerId) {
+  const el = $id(`score${playerId}`);
+  if (el) el.textContent = `${formatScore(playerState[playerId].score)} Punkte`;
+}
+
+function showPointFeedback(playerId, text, tone) {
+  const wordEl = $id(`word${playerId}`);
+  if (!wordEl) return;
+  wordEl.dataset.feedback = text;
+  wordEl.dataset.feedbackTone = tone;
+  wordEl.classList.remove('word--feedback-pop');
+  void wordEl.offsetWidth;
+  wordEl.classList.add('word--feedback-pop');
+}
+
+function clearPointFeedback(playerId) {
+  const wordEl = $id(`word${playerId}`);
+  if (!wordEl) return;
+  wordEl.dataset.feedback = '';
+  wordEl.dataset.feedbackTone = '';
+  wordEl.classList.remove('word--feedback-pop');
 }
 
 function clearTimers(playerId) {
@@ -451,12 +628,27 @@ function clearTimers(playerId) {
   ps.roundTimer = null;
 }
 
+function clearGlobalTimers() {
+  clearInterval(roundInterval);
+  clearTimeout(roundTimeout);
+  clearTimeout(nextRoundTimer);
+  clearInterval(startCountdownTimer);
+  roundInterval = null;
+  roundTimeout = null;
+  nextRoundTimer = null;
+  startCountdownTimer = null;
+}
+
 function updateCenterProgress() {
-  const done = PLAYERS.filter(({ id }) => playerState[id].phase === 'done').length;
-  const totalAnswered = PLAYERS.reduce((sum, { id }) => sum + playerState[id].total, 0);
-  const totalRounds = PLAYERS.length * TOTAL_ROUNDS;
-  $id('roundTimer').textContent = `${totalAnswered}/${totalRounds}`;
-  if (done > 0) $id('roundInfo').textContent = `${done}/${PLAYERS.length} fertig`;
+  if (gameState.phase === 'round' || gameState.phase === 'feedback') {
+    const level = getLevelForRound(Math.max(1, gameState.currentRound));
+    const answered = PLAYERS.filter(({ id }) => playerState[id].answeredThisRound).length;
+    $id('roundInfo').textContent = `Runde ${gameState.currentRound}/${TOTAL_ROUNDS} · ${level.name} · ${answered}/${PLAYERS.length}`;
+    return;
+  }
+  if (gameState.phase === 'waiting') {
+    $id('roundTimer').textContent = `0/${TOTAL_ROUNDS}`;
+  }
 }
 
 function contrastColor(hex) {
@@ -468,9 +660,17 @@ function contrastColor(hex) {
   return luminance > 0.58 ? '#12131f' : '#ffffff';
 }
 
-function resetDifficultyButtons(playerId) {
+function resetRoundButtons(playerId) {
   const matchBtn = $id(`match${playerId}`);
   const mismatchBtn = $id(`mismatch${playerId}`);
+  if (matchBtn) {
+    matchBtn.textContent = 'Passt';
+    matchBtn.style.order = '';
+  }
+  if (mismatchBtn) {
+    mismatchBtn.textContent = 'Passt nicht';
+    mismatchBtn.style.order = '';
+  }
   [matchBtn, mismatchBtn].forEach((btn) => {
     if (!btn) return;
     btn.style.background = '';
@@ -479,13 +679,18 @@ function resetDifficultyButtons(playerId) {
   });
 }
 
-function applyDifficultyButtons(playerId) {
-  resetDifficultyButtons(playerId);
-  const ps = playerState[playerId];
-  if (ps.currentRound < DIFFICULTY_ROUND) return;
+function applyRoundButtons(playerId, level) {
+  resetRoundButtons(playerId);
   const matchBtn = $id(`match${playerId}`);
   const mismatchBtn = $id(`mismatch${playerId}`);
   if (!matchBtn || !mismatchBtn) return;
+
+  if (level.swapButtons) {
+    matchBtn.style.order = '2';
+    mismatchBtn.style.order = '1';
+  }
+
+  if (!level.colorButtons) return;
   const first = COLORS[Math.floor(Math.random() * COLORS.length)].value;
   const second = COLORS.filter((c) => c.value !== first)[Math.floor(Math.random() * (COLORS.length - 1))].value;
   matchBtn.style.background = first;
@@ -497,16 +702,24 @@ function applyDifficultyButtons(playerId) {
 }
 
 function finishGame() {
+  clearGlobalTimers();
+  gameState.phase = 'done';
   PLAYERS.forEach(({ id }) => clearTimers(id));
   stopTickLoop();
   PLAYERS.forEach(({ id }) => $id(`finished${id}`)?.classList.remove('player-finished--visible'));
   stopResultInfoVoice(false);
   const ranked = PLAYERS.map(({ id }) => {
     const s = playerState[id];
-    const seconds = s.reactionTotal / 1000;
-    const avgSeconds = s.total ? seconds / s.total : 0;
-    return { id, correct: s.correct, seconds, avgSeconds };
-  }).sort((a, b) => (b.correct - a.correct) || (a.seconds - b.seconds));
+    const avgCorrectMs = s.correct ? s.correctReactionTotal / s.correct : Number.POSITIVE_INFINITY;
+    return {
+      id,
+      score: s.score,
+      correct: s.correct,
+      wrong: s.wrong,
+      missed: s.missed,
+      avgCorrectMs,
+    };
+  }).sort((a, b) => (b.score - a.score) || (b.correct - a.correct) || (a.avgCorrectMs - b.avgCorrectMs));
 
   const medals = ['🥇', '🥈', '🥉', '4.'];
 
@@ -515,13 +728,17 @@ function finishGame() {
       <div class="result-rank">${medals[i]}</div>
       <div class="result-name">${playerNameMarkup(r.id)}</div>
       ${resultBadgeMarkup(i === 0)}
-      <div class="result-score">${r.correct}/${TOTAL_ROUNDS} · ${r.seconds.toFixed(1)} s</div>
+      <div class="result-score">${formatScore(r.score)} Punkte · ${r.correct}/${TOTAL_ROUNDS}</div>
     </div>
   `).join('');
 
   document.body.classList.add('sd-body--results');
   $id('resultOverlay').hidden = false;
   scheduleResultInfoAutoVoice();
+}
+
+function formatScore(score) {
+  return Number.isInteger(score) ? String(score) : score.toFixed(1).replace('.', ',');
 }
 
 function resultBadgeMarkup(isWinner) {
