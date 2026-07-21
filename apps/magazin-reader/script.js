@@ -53,6 +53,8 @@ const MAG_STATS_LOG_ENDPOINT = 'magazine-reading-log.jsonl';
 const PDF_RENDER_QUALITY = 4;
 const PDF_MAX_CANVAS_PIXELS = 16_000_000;
 const PDF_RENDER_CONCURRENCY = 1;
+const PDF_LOAD_TIMEOUT_MS = 18000;
+const PDF_FIRST_RENDER_TIMEOUT_MS = 26000;
 const RENDERED_PAGE_KEEP_BEHIND = 3;
 const RENDERED_PAGE_KEEP_AHEAD = 5;
 const RESIZE_RERENDER_DELAY = 180;
@@ -114,6 +116,49 @@ function clamp(value, min, max) {
 
 function nextFrame() {
   return new Promise((resolve) => requestAnimationFrame(() => resolve()));
+}
+
+function withTimeout(promise, timeoutMs, message, onTimeout = null) {
+  let timer = null;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => {
+      try { onTimeout?.(); } catch (err) { console.warn('Timeout-Aufräumen fehlgeschlagen:', err); }
+      reject(new Error(message));
+    }, timeoutMs);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
+async function loadPdfDocument(url) {
+  const baseOptions = {
+    url,
+    disableAutoFetch: ACTIVE_ZONES.length !== 2,
+    disableStream: ACTIVE_ZONES.length !== 2,
+  };
+  const fallbackOptions = {
+    url,
+    disableAutoFetch: false,
+    disableStream: false,
+  };
+  const attempts = [baseOptions, fallbackOptions];
+  let lastError = null;
+
+  for (let i = 0; i < attempts.length; i += 1) {
+    const loadingTask = pdfjsLib.getDocument(attempts[i]);
+    try {
+      return await withTimeout(
+        loadingTask.promise,
+        PDF_LOAD_TIMEOUT_MS,
+        `PDF-Laden dauerte zu lange (Versuch ${i + 1})`,
+        () => loadingTask.destroy?.()
+      );
+    } catch (err) {
+      lastError = err;
+      try { loadingTask.destroy?.(); } catch (_) {}
+    }
+  }
+
+  throw lastError || new Error('PDF konnte nicht geladen werden.');
 }
 
 function getFlipAreaRect(zoneNum) {
@@ -842,17 +887,17 @@ async function openMagazine(zoneNum, mag) {
 
   try {
     const url    = `magazines/${mag.file}`;
-    const pdfDoc = await pdfjsLib.getDocument({
-      url,
-      disableAutoFetch: ACTIVE_ZONES.length !== 2,
-      disableStream: ACTIVE_ZONES.length !== 2,
-    }).promise;
+    const pdfDoc = await loadPdfDocument(url);
     if (z.renderSerial !== openSerial || z.mode !== 'reading') {
       pdfDoc.destroy?.();
       return;
     }
     z.pdfDoc     = pdfDoc;
-    z.virtualPages = await buildVirtualPages(pdfDoc);
+    z.virtualPages = await withTimeout(
+      buildVirtualPages(pdfDoc),
+      PDF_FIRST_RENDER_TIMEOUT_MS,
+      'Magazinseiten konnten nicht rechtzeitig vorbereitet werden.'
+    );
     if (z.renderSerial !== openSerial || z.mode !== 'reading') return;
     z.totalPages = z.virtualPages.length;
 
@@ -860,13 +905,19 @@ async function openMagazine(zoneNum, mag) {
       throw new Error('StPageFlip wurde nicht geladen. Bitte lib/page-flip.browser.min.js prüfen.');
     }
 
-    const didRender = await setupPageFlipBook(zoneNum);
+    const didRender = await withTimeout(
+      setupPageFlipBook(zoneNum),
+      PDF_FIRST_RENDER_TIMEOUT_MS,
+      'Erste Magazinseite dauerte zu lange.'
+    );
     if (z.renderSerial !== openSerial || z.mode !== 'reading') return;
     if (!didRender) throw new Error('Erste Magazinseite konnte nicht gerendert werden.');
     updatePageCounter(zoneNum);
     hideOverlay(zoneNum);
   } catch (err) {
     console.error(`Fehler beim Laden von ${mag.file}:`, err);
+    z.renderSerial += 1;
+    z.flipSerial += 1;
     try {
       z.pdfDoc?.cleanup?.();
       z.pdfDoc?.destroy?.();
@@ -1010,12 +1061,14 @@ async function setupPageFlipBook(zoneNum, startPage = zones[zoneNum].currentPage
     if (!Number.isFinite(nextIndex)) return;
     z.currentPage = clamp(Math.round(nextIndex) + 1, 1, Math.max(1, z.totalPages));
     updatePageCounter(zoneNum);
+    updateBookCrease(zoneNum);
     renderVisibleSpread(zoneNum, z.currentPage);
   });
 
   z.currentPage = targetPage;
   z.lastAreaW = areaW;
   z.lastAreaH = areaH;
+  updateBookCrease(zoneNum);
   await nextFrame();
   const didRender = await renderVisibleSpread(zoneNum, targetPage);
   pruneRenderedPages(zoneNum, targetPage);
@@ -1219,6 +1272,16 @@ function updatePageCounter(zoneNum) {
   } else {
     el.textContent = `${z.currentPage}–${Math.min(z.currentPage + 1, z.totalPages)} / ${z.totalPages}`;
   }
+}
+
+function updateBookCrease(zoneNum) {
+  const z = zones[zoneNum];
+  const pages = document.getElementById(`flip-pages-${zoneNum}`);
+  if (!pages) return;
+  const hasCover = z.pageFlip?.getSettings?.().showCover !== false;
+  const isSingleCover = hasCover && z.currentPage <= 1;
+  const isSingleLastPage = z.currentPage >= z.totalPages;
+  pages.classList.toggle('flip-pages--show-crease', !isSingleCover && !isSingleLastPage);
 }
 
 /* ── Page-flip navigation ────────────────────────────────────────────────── */
