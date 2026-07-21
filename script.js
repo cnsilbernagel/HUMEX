@@ -258,6 +258,7 @@ document.addEventListener('DOMContentLoaded', () => {
   bindDetail();
   bindTheme();
   bindGlobalAudioStart();
+  bindHubMusicResume();
   startLoop();
 
   window.addEventListener('resize', onResize);
@@ -1420,6 +1421,18 @@ function bindGlobalAudioStart() {
   window.addEventListener('pointerdown', start, { once: true });
   hubMusicStarted = true;
   syncHubBackgroundMusic();
+}
+
+function resumeHubMusicIfVisible() {
+  if (document.hidden) return;
+  hubMusicStarted = true;
+  syncHubBackgroundMusic();
+}
+
+function bindHubMusicResume() {
+  window.addEventListener('pageshow', resumeHubMusicIfVisible);
+  window.addEventListener('focus', resumeHubMusicIfVisible);
+  document.addEventListener('visibilitychange', resumeHubMusicIfVisible);
 }
 
 function fadeHubMusicTo(targetVolume, durationMs = 3000) {

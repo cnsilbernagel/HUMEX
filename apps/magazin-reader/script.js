@@ -844,8 +844,8 @@ async function openMagazine(zoneNum, mag) {
     const url    = `magazines/${mag.file}`;
     const pdfDoc = await pdfjsLib.getDocument({
       url,
-      disableAutoFetch: true,
-      disableStream: true,
+      disableAutoFetch: ACTIVE_ZONES.length !== 2,
+      disableStream: ACTIVE_ZONES.length !== 2,
     }).promise;
     if (z.renderSerial !== openSerial || z.mode !== 'reading') {
       pdfDoc.destroy?.();
@@ -1010,18 +1010,26 @@ async function setupPageFlipBook(zoneNum, startPage = zones[zoneNum].currentPage
     if (!Number.isFinite(nextIndex)) return;
     z.currentPage = clamp(Math.round(nextIndex) + 1, 1, Math.max(1, z.totalPages));
     updatePageCounter(zoneNum);
-    renderNeighborPages(zoneNum, z.currentPage);
+    renderVisibleSpread(zoneNum, z.currentPage);
   });
 
   z.currentPage = targetPage;
   z.lastAreaW = areaW;
   z.lastAreaH = areaH;
   await nextFrame();
-  const didRender = await renderPage(zoneNum, targetPage);
-  renderPage(zoneNum, targetPage + 1);
-  renderPage(zoneNum, targetPage - 1);
+  const didRender = await renderVisibleSpread(zoneNum, targetPage);
   pruneRenderedPages(zoneNum, targetPage);
   return didRender;
+}
+
+async function renderVisibleSpread(zoneNum, pageNum) {
+  const z = zones[zoneNum];
+  const primary = clamp(pageNum, 1, Math.max(1, z.totalPages));
+  const didRenderPrimary = await renderPage(zoneNum, primary);
+  await renderPage(zoneNum, primary + 1);
+  await renderPage(zoneNum, primary - 1);
+  renderNeighborPages(zoneNum, primary);
+  return didRenderPrimary;
 }
 
 async function renderNeighborPages(zoneNum, pageNum) {
@@ -1077,8 +1085,7 @@ function scheduleZoomQualityRender(zoneNum) {
     if (z.mode !== 'reading' || !z.pdfDoc || z.isFlipping) return;
     z.renderedPages.delete(z.currentPage);
     z.renderedPages.delete(z.currentPage + 1);
-    await renderPage(zoneNum, z.currentPage);
-    await renderPage(zoneNum, z.currentPage + 1);
+    await renderVisibleSpread(zoneNum, z.currentPage);
     pruneRenderedPages(zoneNum);
   }, 160);
 }
@@ -1146,25 +1153,38 @@ async function renderPage(zoneNum, pageNum) {
   const pageW = Math.max(1, Math.floor(settings?.width || pageEl.clientWidth || 320));
   const pageH = Math.max(1, Math.floor(settings?.height || pageEl.clientHeight || 450));
 
-  const page = await z.pdfDoc.getPage(virtualPage.pdfPage);
-  if (z.pageRenderSerials.get(pageNum) !== renderId || !z.pdfDoc) return false;
+  let page = null;
+  try {
+    page = await z.pdfDoc.getPage(virtualPage.pdfPage);
+    if (z.pageRenderSerials.get(pageNum) !== renderId || !z.pdfDoc) {
+      page.cleanup?.();
+      return false;
+    }
 
-  const didRender = await renderPdfSliceToCanvas(
-    page,
-    virtualPage.slice,
-    canvas,
-    pageW,
-    pageH,
-    () => z.pageRenderSerials.get(pageNum) === renderId && !!z.pdfDoc,
-    true,
-    requiredQuality
-  );
-  if (!didRender || z.pageRenderSerials.get(pageNum) !== renderId || !z.pdfDoc) return false;
+    const didRender = await renderPdfSliceToCanvas(
+      page,
+      virtualPage.slice,
+      canvas,
+      pageW,
+      pageH,
+      () => z.pageRenderSerials.get(pageNum) === renderId && !!z.pdfDoc,
+      true,
+      requiredQuality
+    );
+    if (!didRender || z.pageRenderSerials.get(pageNum) !== renderId || !z.pdfDoc) return false;
 
-  z.renderedPages.add(pageNum);
-  z.renderedPageQuality.set(pageNum, requiredQuality);
-  applyZoomTransform(zoneNum);
-  return true;
+    z.renderedPages.add(pageNum);
+    z.renderedPageQuality.set(pageNum, requiredQuality);
+    applyZoomTransform(zoneNum);
+    return true;
+  } catch (err) {
+    console.warn(`Seite ${pageNum} konnte nicht gerendert werden:`, err);
+    z.renderedPages.delete(pageNum);
+    z.renderedPageQuality.delete(pageNum);
+    return false;
+  } finally {
+    page?.cleanup?.();
+  }
 }
 
 function scheduleReaderRerender() {
@@ -1212,8 +1232,7 @@ async function flipPage(zoneNum, direction) {
   if (newPage < 1 || newPage > z.totalPages) return;
 
   z.isFlipping = true;
-  const didRenderPrimary = await renderPage(zoneNum, newPage);
-  await renderPage(zoneNum, newPage + 1);
+  const didRenderPrimary = await renderVisibleSpread(zoneNum, newPage);
   if (!didRenderPrimary) {
     z.isFlipping = false;
     showOverlay(zoneNum, true, 'Seite konnte nicht gerendert werden.\nBitte erneut versuchen.');

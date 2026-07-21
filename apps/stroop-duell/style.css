@@ -140,6 +140,12 @@ html, body {
   pointer-events: none;
 }
 
+body:not(.sd-body--2p) .word::after {
+  top: 7px;
+  padding: 5px 10px;
+  font-size: clamp(0.6rem, 0.95vw, 0.78rem);
+}
+
 .word[data-feedback-tone="positive"]::after {
   background: rgba(34,197,94,0.18);
   border-color: rgba(74,222,128,0.48);

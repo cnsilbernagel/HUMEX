@@ -346,6 +346,7 @@ function startGame() {
   resetGameRoundState();
   $id('sdTitle').textContent = 'Farben-Duell';
   $id('roundInfo').textContent = 'Gemeinsame Runden';
+  window.TaurusAudio?.startAppBackgroundMusic?.('stroop-duell', { volume: 0, fadeTo: 1, fadeMs: 900, forceVolume: true });
   window.TaurusAudio?.playKey?.('global', 'countdown');
   startOpeningCountdown();
   updateCenterProgress();

@@ -301,14 +301,6 @@ html, body {
   font-weight: 800;
 }
 
-body.taurus-players-2 .reader-back-btn:not(.reader-back-btn--footer) {
-  display: none;
-}
-
-body.taurus-players-2 .zone__reader-footer {
-  display: block;
-}
-
 .reader-mag-title {
   flex: 1;
   font-size: clamp(0.65rem, 1.1vw, 0.8rem);
