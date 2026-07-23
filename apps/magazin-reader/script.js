@@ -55,6 +55,10 @@ const PDF_MAX_CANVAS_PIXELS = 16_000_000;
 const PDF_RENDER_CONCURRENCY = 1;
 const PDF_LOAD_TIMEOUT_MS = 18000;
 const PDF_FIRST_RENDER_TIMEOUT_MS = 26000;
+const PDF_PAGE_RENDER_TIMEOUT_MS = 12000;
+const PDF_EDGE_BLEED_MIN_CSS = 2;
+const PDF_EDGE_BLEED_MAX_CSS = 8;
+const PDF_EDGE_BLEED_RATIO = 0.006;
 const RENDERED_PAGE_KEEP_BEHIND = 3;
 const RENDERED_PAGE_KEEP_AHEAD = 5;
 const RESIZE_RERENDER_DELAY = 180;
@@ -116,6 +120,14 @@ function clamp(value, min, max) {
 
 function nextFrame() {
   return new Promise((resolve) => requestAnimationFrame(() => resolve()));
+}
+
+function getRenderBleedCss(cssW, cssH) {
+  return clamp(
+    Math.round(Math.min(cssW, cssH) * PDF_EDGE_BLEED_RATIO),
+    PDF_EDGE_BLEED_MIN_CSS,
+    PDF_EDGE_BLEED_MAX_CSS
+  );
 }
 
 function withTimeout(promise, timeoutMs, message, onTimeout = null) {
@@ -329,12 +341,20 @@ async function renderPdfSliceToCanvas(page, slice, canvas, cssW, cssH, shouldApp
     return false;
   }
 
-  await enqueuePdfRender(() => page.render({
-    canvasContext: bufferCtx,
-    viewport: renderViewport,
-    intent: 'display',
-    background: 'rgb(255,255,255)',
-  }).promise, priority);
+  await enqueuePdfRender(() => {
+    const renderTask = page.render({
+      canvasContext: bufferCtx,
+      viewport: renderViewport,
+      intent: 'display',
+      background: 'rgb(255,255,255)',
+    });
+    return withTimeout(
+      renderTask.promise,
+      PDF_PAGE_RENDER_TIMEOUT_MS,
+      'PDF-Seitenrendering dauerte zu lange.',
+      () => renderTask.cancel?.()
+    );
+  }, priority);
   if (!shouldApply()) {
     releaseBuffer();
     return false;
@@ -343,11 +363,12 @@ async function renderPdfSliceToCanvas(page, slice, canvas, cssW, cssH, shouldApp
   const targetScale = quality;
   const targetW = Math.max(1, Math.floor(targetCssW * targetScale));
   const targetH = Math.max(1, Math.floor(targetCssH * targetScale));
+  const bleed = Math.floor(getRenderBleedCss(targetCssW, targetCssH) * targetScale);
   const sourceX = Math.floor(sliceX * renderScale);
   const sourceW = Math.floor(sliceW * renderScale);
   const sourceH = Math.floor(sliceH * renderScale);
-  const fittedW = Math.floor(sliceW * displayScale * targetScale);
-  const fittedH = Math.floor(sliceH * displayScale * targetScale);
+  const fittedW = Math.floor(sliceW * displayScale * targetScale) + bleed * 2;
+  const fittedH = Math.floor(sliceH * displayScale * targetScale) + bleed * 2;
   const dx = Math.floor((targetW - fittedW) / 2);
   const dy = Math.floor((targetH - fittedH) / 2);
 
@@ -1061,14 +1082,12 @@ async function setupPageFlipBook(zoneNum, startPage = zones[zoneNum].currentPage
     if (!Number.isFinite(nextIndex)) return;
     z.currentPage = clamp(Math.round(nextIndex) + 1, 1, Math.max(1, z.totalPages));
     updatePageCounter(zoneNum);
-    updateBookCrease(zoneNum);
     renderVisibleSpread(zoneNum, z.currentPage);
   });
 
   z.currentPage = targetPage;
   z.lastAreaW = areaW;
   z.lastAreaH = areaH;
-  updateBookCrease(zoneNum);
   await nextFrame();
   const didRender = await renderVisibleSpread(zoneNum, targetPage);
   pruneRenderedPages(zoneNum, targetPage);
@@ -1078,19 +1097,19 @@ async function setupPageFlipBook(zoneNum, startPage = zones[zoneNum].currentPage
 async function renderVisibleSpread(zoneNum, pageNum) {
   const z = zones[zoneNum];
   const primary = clamp(pageNum, 1, Math.max(1, z.totalPages));
-  const didRenderPrimary = await renderPage(zoneNum, primary);
-  await renderPage(zoneNum, primary + 1);
-  await renderPage(zoneNum, primary - 1);
+  const didRenderPrimary = await renderPage(zoneNum, primary, true);
+  await renderPage(zoneNum, primary + 1, true);
+  await renderPage(zoneNum, primary - 1, false);
   renderNeighborPages(zoneNum, primary);
   return didRenderPrimary;
 }
 
 async function renderNeighborPages(zoneNum, pageNum) {
-  await renderPage(zoneNum, pageNum);
-  await renderPage(zoneNum, pageNum + 1);
-  await renderPage(zoneNum, pageNum - 1);
-  await renderPage(zoneNum, pageNum + 2);
-  await renderPage(zoneNum, pageNum + 3);
+  await renderPage(zoneNum, pageNum, false);
+  await renderPage(zoneNum, pageNum + 1, false);
+  await renderPage(zoneNum, pageNum - 1, false);
+  await renderPage(zoneNum, pageNum + 2, false);
+  await renderPage(zoneNum, pageNum + 3, false);
   pruneRenderedPages(zoneNum, pageNum);
 }
 
@@ -1171,7 +1190,7 @@ function directionFromTap(zoneNum, tapX, areaW) {
 /**
  * Render one PDF page into one StPageFlip page.
  */
-async function renderPage(zoneNum, pageNum) {
+async function renderPage(zoneNum, pageNum, priority = true) {
   const z = zones[zoneNum];
   if (!z.pdfDoc) return false;
 
@@ -1206,38 +1225,43 @@ async function renderPage(zoneNum, pageNum) {
   const pageW = Math.max(1, Math.floor(settings?.width || pageEl.clientWidth || 320));
   const pageH = Math.max(1, Math.floor(settings?.height || pageEl.clientHeight || 450));
 
-  let page = null;
-  try {
-    page = await z.pdfDoc.getPage(virtualPage.pdfPage);
-    if (z.pageRenderSerials.get(pageNum) !== renderId || !z.pdfDoc) {
-      page.cleanup?.();
-      return false;
+  for (let attempt = 1; attempt <= 2; attempt += 1) {
+    let page = null;
+    try {
+      page = await z.pdfDoc.getPage(virtualPage.pdfPage);
+      if (z.pageRenderSerials.get(pageNum) !== renderId || !z.pdfDoc) {
+        page.cleanup?.();
+        return false;
+      }
+
+      const didRender = await renderPdfSliceToCanvas(
+        page,
+        virtualPage.slice,
+        canvas,
+        pageW,
+        pageH,
+        () => z.pageRenderSerials.get(pageNum) === renderId && !!z.pdfDoc,
+        priority,
+        requiredQuality
+      );
+      if (!didRender || z.pageRenderSerials.get(pageNum) !== renderId || !z.pdfDoc) return false;
+
+      z.renderedPages.add(pageNum);
+      z.renderedPageQuality.set(pageNum, requiredQuality);
+      applyZoomTransform(zoneNum);
+      return true;
+    } catch (err) {
+      console.warn(`Seite ${pageNum} konnte nicht gerendert werden (Versuch ${attempt}):`, err);
+      z.renderedPages.delete(pageNum);
+      z.renderedPageQuality.delete(pageNum);
+      if (attempt >= 2) return false;
+      await nextFrame();
+    } finally {
+      page?.cleanup?.();
     }
-
-    const didRender = await renderPdfSliceToCanvas(
-      page,
-      virtualPage.slice,
-      canvas,
-      pageW,
-      pageH,
-      () => z.pageRenderSerials.get(pageNum) === renderId && !!z.pdfDoc,
-      true,
-      requiredQuality
-    );
-    if (!didRender || z.pageRenderSerials.get(pageNum) !== renderId || !z.pdfDoc) return false;
-
-    z.renderedPages.add(pageNum);
-    z.renderedPageQuality.set(pageNum, requiredQuality);
-    applyZoomTransform(zoneNum);
-    return true;
-  } catch (err) {
-    console.warn(`Seite ${pageNum} konnte nicht gerendert werden:`, err);
-    z.renderedPages.delete(pageNum);
-    z.renderedPageQuality.delete(pageNum);
-    return false;
-  } finally {
-    page?.cleanup?.();
   }
+
+  return false;
 }
 
 function scheduleReaderRerender() {
@@ -1272,16 +1296,6 @@ function updatePageCounter(zoneNum) {
   } else {
     el.textContent = `${z.currentPage}–${Math.min(z.currentPage + 1, z.totalPages)} / ${z.totalPages}`;
   }
-}
-
-function updateBookCrease(zoneNum) {
-  const z = zones[zoneNum];
-  const pages = document.getElementById(`flip-pages-${zoneNum}`);
-  if (!pages) return;
-  const hasCover = z.pageFlip?.getSettings?.().showCover !== false;
-  const isSingleCover = hasCover && z.currentPage <= 1;
-  const isSingleLastPage = z.currentPage >= z.totalPages;
-  pages.classList.toggle('flip-pages--show-crease', !isSingleCover && !isSingleLastPage);
 }
 
 /* ── Page-flip navigation ────────────────────────────────────────────────── */
