@@ -1,77 +1,73 @@
-# TAURUS – UX Project
+# HUMEX
 
-Web-based multi-touch application suite for the **TAURUS table** by [eyefactive](https://www.eyefactive.com/). Designed for deployment in **eyefactive AppSuite** as an HTML5 application.
+<p align="center">
+  <img src="Humex%20Logo.svg" alt="HUMEX logo" width="360">
+</p>
 
-## Project Structure
+**HUMEX** stands for **Human User Experience**: a project exploring how people can learn, interact, and share experiences through playful digital environments.
 
-```
-/
-├── index.html                    # TAURUS Hub – main app launcher
-├── style.css                     # Hub styles
-└── apps/
-    └── persona-creator/          # Persona Creator app
-        ├── index.html
-        ├── style.css
-        └── script.js
-```
+## About the project
 
-## Applications
+HUMEX is a collection of browser-based, multi-touch experiences developed for the **TAURUS 70-inch interactive touch table by eyefactive**. The table brings several people together around one large shared surface, where they can interact directly and at the same time.
 
-### 👥 Persona Creator
-A cooperative 4-player activity where each user around the table contributes a different aspect of a shared persona.
+The project is designed for **co-located groups of approximately two to four people**. Depending on the experience, participants work together, compare their results, or compete in a friendly way. The research direction is to explore how shared, hands-on interaction can make topics approachable and encourage conversation—for example, by offering playful insights into university programmes and areas of study.
 
-| Zone | User | Topic | Rotation |
-|------|------|-------|----------|
-| 1 (bottom-right) | User 1 | Grunddaten – Name, Age, Location, Job | 0° |
-| 2 (bottom-left)  | User 2 | Hobbys & Interessen | 0° |
-| 3 (top-right)    | User 3 | Persönlichkeit (up to 4 traits) | 180° |
-| 4 (top-left)     | User 4 | Lebenssituation – Relationship, Children, Living | 180° |
+HUMEX is an evolving prototype rather than a finished research product. Its experiences provide a practical basis for exploring interaction concepts and developing the project further.
 
-A live **Persona Preview Card** is displayed in the center of the table and updates in real-time as users make their selections. Once all fields are filled, any player can finalise the persona to reveal the completed profile.
+## Experiences enabled by default
 
-## Running Locally
+These are the experiences currently visible in the HUMEX launcher by default:
 
-Open `index.html` in any modern browser (no build step required):
+| Experience | What it offers |
+| --- | --- |
+| **Magazine** | Browse issues of the *Get it* magazine archive on the shared table. |
+| **Kreis-Meister** (Circle Master) | Draw the most accurate circle you can within a time limit and compare results. |
+| **Linien-Meister** (Line Master) | Test your precision by drawing the straightest line against the clock. |
+| **Farben-Duell** (Colour Duel) | A multi-player Stroop challenge: decide whether the displayed word and its colour match. |
+
+Player-count options vary by experience. The launcher and shared runtime support settings for two, three, or four participants, while individual experiences may offer a subset.
+
+## Platform and requirements
+
+- **Target hardware:** eyefactive TAURUS 70-inch multi-touch table.
+- **Interaction:** browser-based HTML, CSS, and JavaScript; the launcher uses the Pointer Events API and supports up to ten simultaneous touch points.
+- **Runtime:** a modern browser or the eyefactive AppSuite environment.
+- **Build and backend:** no build step or back-end service is required; the project runs as a static web application.
+
+The TAURUS table and AppSuite are the intended deployment environment. A desktop browser can be used to preview the interface, but it does not reproduce the shared multi-touch experience.
+
+## Run locally
+
+From the repository root, start a local HTTP server:
 
 ```bash
-# Using Python's built-in server
 python3 -m http.server 8080
-
-# Then open http://localhost:8080
 ```
 
-## Deployment (eyefactive AppSuite)
+Then open [http://localhost:8080](http://localhost:8080) in a modern browser. Serving the files over HTTP keeps the experience close to its intended deployment environment.
 
-Package the entire repository as a ZIP and upload it to the AppSuite CMS. Set `index.html` as the entry point. The application runs fully client-side with no back-end dependencies.
+## Deploy to eyefactive AppSuite
 
-## Global Runtime Settings
+1. Package the repository contents as a ZIP file.
+2. Upload the package through the AppSuite CMS.
+3. Set `index.html` as the entry point.
 
-The suite now shares global settings across hub and apps via `localStorage`:
+The application runs client-side and does not require a separate server after deployment.
 
-- `taurus_theme` (`dark` default, optional `light`)
-- `taurus_players` (`4` default, supports `2`, `3`, `4`)
-- `taurus_audio_muted` (`0` default, `1` = muted)
-- `taurus_edge_light` (`1` default, `0` = homescreen Randlicht aus)
+## Repository map
 
-Runtime helper files:
+```text
+.
+├── index.html                 # HUMEX launcher
+├── script.js                  # Launcher and experience configuration
+├── style.css                  # Launcher styles
+├── shared/                    # Shared TAURUS runtime and styles
+├── config/                    # Audio configuration and assets
+└── apps/                      # Browser-based experiences
+```
 
-- `shared/taurus-runtime.js` (shared theme/player/audio runtime)
-- `shared/taurus-runtime.css` (shared player-layout + app light-mode fallback)
+## Research and collaboration
 
-## Audio Moderation Configuration
+HUMEX provides a tangible platform for prototyping and discussing multi-user interaction on a large touch surface. The current experiences demonstrate different interaction patterns; the broader research direction is to develop playful ways of exploring topics such as university study programmes together.
 
-Use `config/taurus-audio-config.js` to map moderation events to audio filenames.
-
-- Set an event to `null` if no audio should be played.
-- Place audio files in `config/audio/`.
-- The hub settings contain an audio on/off toggle (mute).
-- New optional hub event: `ui_click` (general click/tap feedback sound).
-- New optional hub events: `bubble_tap`, `bubble_collision`.
-- New global event: `global.timer_warning` (shared warning tick for timed games).
-- Every game can provide `background_music` and `intro_voice`.
-
-## Adding More Apps
-
-1. Create a new directory under `apps/<app-name>/`
-2. Add an `app-tile` entry in `index.html`
-3. Implement the app following the same HTML5 / vanilla JS pattern
+The project is evolving, and its concepts can be extended with new experiences, interaction ideas, and evaluation in real-world settings.
